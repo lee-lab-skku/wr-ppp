@@ -28,7 +28,7 @@ try {
         throw 'Installed application version does not match the release tag.'
     }
     if (-not (Test-Path -LiteralPath "HKCU:\$registryKey")) { throw 'Per-user uninstall registration is missing.' }
-    & (Join-Path $PSScriptRoot 'check_license_files.ps1') -SourceRoot $script:WrRoot `
+    & (Join-Path $PSScriptRoot 'check_packaged_resources.ps1') -SourceRoot $script:WrRoot `
         -ResourceRoot (Join-Path $installRoot '_internal')
     Invoke-WrChecked (Resolve-WrPython) @((Join-Path $script:WrRoot 'windows/distribution_licenses.py'),
         'check', '--bundle', $installRoot, '--require-tex')

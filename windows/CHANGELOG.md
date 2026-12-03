@@ -22,9 +22,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 ### Removed
 
 - Stop bundling `report_editor/assets/KaTeX-LICENSE.txt` and its line in the runtime notice index, because the shared editor now loads KaTeX from cdnjs and the bundle contains no KaTeX styles or fonts.
-  The portable and installed smoke checks compare only the project `LICENSE.txt` and `NOTICE.txt` with the selected checkout; the editor HTML carried an embedded notice before and is no longer part of that comparison.
+  The portable and installed smoke checks still compare the project notices and the package-relative editor HTML with the selected checkout.
 
 ### Validation
+
+- Tested the shared editor and packaged-resource checker on Windows from a working tree based on `21124a9`.
+  With only the KaTeX stylesheet blocked, Edge showed unstyled KaTeX output before the fix and TeX source afterward.
+  The live Save check persisted a fresh title and rejected a no-op save callback even when the toolbar reported success.
+  The PowerShell fixture accepted matching resources and rejected each missing or modified template or notice.
+  Full portable and installer smoke runs still require built artifacts.
 
 - Checked the KaTeX notice removal and the shared save-transport change on Linux (WSL2) with Python 3.13.11, in a working tree based on `0f65166`; no portable bundle or installer was built.
   The Windows suite passed 75 checks with 12 platform skips using pypdf 6.18.0 in a temporary environment, and the common suite passed.

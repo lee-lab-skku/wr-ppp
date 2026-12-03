@@ -2,7 +2,7 @@
 . (Join-Path (Split-Path -Parent $PSScriptRoot) 'common.ps1')
 $app = Join-Path $script:WrRoot 'windows\dist\WeeklyReport\WeeklyReportCLI.exe'
 if (-not (Test-Path -LiteralPath $app -PathType Leaf)) { throw 'Run package.ps1 -IncludeTeX first.' }
-& (Join-Path $PSScriptRoot 'check_license_files.ps1') -SourceRoot $script:WrRoot `
+& (Join-Path $PSScriptRoot 'check_packaged_resources.ps1') -SourceRoot $script:WrRoot `
     -ResourceRoot (Join-Path (Split-Path -Parent $app) '_internal')
 Invoke-WrChecked (Resolve-WrPython) @((Join-Path $script:WrRoot 'windows/distribution_licenses.py'),
     'check', '--bundle', (Split-Path -Parent $app), '--require-tex')

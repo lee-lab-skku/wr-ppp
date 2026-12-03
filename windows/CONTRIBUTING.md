@@ -46,8 +46,9 @@ Source launchers and native test entry points prepare these import roots explici
 
 Bundle the canonical root `LICENSE.txt` and `NOTICE.txt` as resources.
 The shared editor loads KaTeX from cdnjs instead of including it, so the bundle carries no KaTeX material or notice; the [shared architecture](../docs/development/architecture.md#shared-editor) records that contract and what restoring a bundled copy requires.
-Portable and installed smoke checks compare these resources byte-for-byte with the selected source checkout through `tests/check_license_files.ps1`.
-These checks establish notice preservation for these files, not completeness of all third-party notices or corresponding sources.
+Portable and installed smoke checks compare both notices and the package-relative editor HTML byte-for-byte with the selected source checkout through `tests/check_packaged_resources.ps1`.
+The notice comparison verifies that the two files were preserved.
+Completeness of third-party notices and corresponding sources requires separate review.
 
 Collect runtime notices using the same interpreter as PyInstaller.
 Require that interpreter's base installation `LICENSE.txt`, preserve the installed pypdf/tzdata/PyInstaller license files, and retain the source attribution of runtime hooks actually selected by analysis.
