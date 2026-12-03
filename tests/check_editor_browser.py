@@ -221,11 +221,15 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         head = '<!doctype html><html><head><meta charset="utf-8">'
         body = '</head><body>' + html
-        out = browser_result(chrome, Path(tmp) / 'harness.html', head + body + HARNESS + '</body></html>')
         # Block only external stylesheets. The editor's own inline styles and the CDN script still load.
         policy = """<meta http-equiv="Content-Security-Policy" content="style-src 'unsafe-inline'">"""
-        out.update(browser_result(chrome, Path(tmp) / 'missing-css.html',
-                                  head + policy + body + CSS_FAILURE_HARNESS + '</body></html>'))
+        try:
+            out = browser_result(chrome, Path(tmp) / 'harness.html', head + body + HARNESS + '</body></html>')
+            out.update(browser_result(chrome, Path(tmp) / 'missing-css.html',
+                                      head + policy + body + CSS_FAILURE_HARNESS + '</body></html>'))
+        except RuntimeError as error:
+            print(f'FAIL: {error} (page did not finish loading)')
+            return 1
 
     failed = 0
     for label, check in CHECKS:
