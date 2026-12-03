@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- [build] remove the Artifact HTML export, `scripts/build_artifact.py` and `report_editor.build_artifact`, and the editor page's publish-based save; the page now saves only through the local editor server.
+  To migrate, edit reports with `scripts/report-edit` or the Windows application; `tex_to_state.py`, `state_to_tex.py`, and `check_roundtrip.py` remain, and releases through `v1.6.1` retain the export.
+- [skill] stop offering an Artifact editing workflow in `wr-wr`, which now directs such requests to the local editor.
 - [build] remove the KaTeX license file and embedded notice from the shared editor and the Windows distribution, which no longer include KaTeX styles or fonts.
 
 ## [1.6.1] &mdash; 2026-12-03

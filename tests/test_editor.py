@@ -98,6 +98,17 @@ class EditorTests(unittest.TestCase):
         self.assertIn('Native edit', form.with_suffix('.tex').read_text(encoding='utf-8'))
         self.assertEqual(saved[0]['title'], 'Native edit')
 
+    def test_served_state_cannot_close_its_script_element(self):
+        self.source.write_text(self.original.replace('Result.', 'Result </script><b>x.', 1), encoding='utf-8')
+        backend = TexBackend(self.source)
+        self.assertIn('</script>', json.dumps(backend.load()))
+        with urlopen(self.start(VisualEditorServer(backend)), timeout=5) as response:
+            html = response.read().decode('utf-8')
+        start = html.index('<script id="state-json" type="application/json">')
+        embedded = html[html.index('>', start) + 1:html.index('</script>', start)]
+        self.assertIn('<\\/script>', embedded)
+        self.assertEqual(json.loads(embedded), backend.load())
+
     def test_katex_assets_share_one_pinned_cdn_version_with_integrity(self):
         html = TEMPLATE.read_text(encoding='utf-8')
         tags = re.findall(r'<(?:link|script)\b[^>]*cdnjs\.cloudflare\.com/ajax/libs/KaTeX/[^>]*>', html)
@@ -160,16 +171,6 @@ class EditorTests(unittest.TestCase):
         help_result = subprocess.run([sys.executable, str(ROOT / 'scripts/report-edit'), '--help'],
                                      cwd=self.root, capture_output=True, text=True)
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
-        state = self.root / 'state.json'
-        sample = sample_state()
-        sample['title'] = '</script> in a report'
-        state.write_text(json.dumps(sample), encoding='utf-8')
-        artifact = self.root / 'editor.html'
-        exported = subprocess.run([sys.executable, str(ROOT / 'scripts/build_artifact.py'),
-                                   str(state), str(artifact)], cwd=self.root, capture_output=True, text=True)
-        self.assertEqual(exported.returncode, 0, exported.stderr)
-        html = artifact.read_text(encoding='utf-8')
-        self.assertIn('<\\/script> in a report', html)
 
 
 if __name__ == '__main__':

@@ -267,7 +267,7 @@
   </div>
   <span id="warnBanner" hidden>⚠️ 2페이지 초과 — 의도된 것이 아니면 내용을 줄여주세요</span>
   <span id="lastSaved">아직 저장 안 됨</span>
-  <button id="saveBtn">저장 (새 버전 발행)</button>
+  <button id="saveBtn">저장</button>
 </div>
 
 <div class="layout">
@@ -881,7 +881,7 @@
     return t.slice(0, 18) || '본문';
   }
   // ---- figure images -------------------------------------------------------
-  // Only a downscaled PREVIEW lives in the artifact; the full-resolution original
+  // Only a downscaled PREVIEW lives in the editor state; the full-resolution original
   // belongs in the report's own figures/ folder, which is what report-build tars
   // into the container. The preview is laid out exactly the way \includegraphics
   // [width=\linewidth, height=<h>, keepaspectratio] does, so what you see here is
@@ -1130,8 +1130,8 @@
 
   // ---------- full render + pagination ----------
   // --- unsaved-changes tracking -------------------------------------------
-  // The ONLY durable store is artifact.publish(); everything else lives in this
-  // tab. So the toolbar has to say plainly when what you see isn't saved yet.
+  // The ONLY durable store is the editor server's save; everything else lives in
+  // this tab. So the toolbar has to say plainly when what you see isn't saved yet.
   var savedJson = null, lastSavedLabel = '아직 저장 안 됨';
   function currentEditorJson(){
     var ta=document.activeElement;
@@ -1748,32 +1748,25 @@
   document.addEventListener('pointercancel', function(){ resizing = null; });
 
   // ---------- save ----------
+  // This page cannot store anything by itself. The local editor server sets
+  // persistSnapshot when it serves the page; opened as a plain file, saving is
+  // unavailable.
+  var persistSnapshot = null;
   document.getElementById('saveBtn').addEventListener('click', async function(){
     if(document.activeElement) document.activeElement.blur();
-    var publishedSnapshot=currentEditorJson();
-    document.getElementById('state-json').textContent = publishedSnapshot.replace(/<\//g,'<\\/');
-
-    var clone = document.documentElement.cloneNode(true);
-    var cloneToast = clone.querySelector('#toast');
-    if(cloneToast) cloneToast.hidden = true;
+    var snapshot=currentEditorJson();
+    if(!persistSnapshot){ showToast('저장 기능을 쓸 수 없습니다 (편집기 서버 없이 열림)'); return; }
 
     var stamp = new Date().toISOString().replace('T',' ').slice(0,19) + ' UTC';
-    var label = '마지막 저장: ' + stamp;
-    var cloneStamp = clone.querySelector('#lastSaved');
-    if(cloneStamp){ cloneStamp.textContent = label; cloneStamp.className = ''; }
-
-    var html = '<!doctype html>\n' + clone.outerHTML;
-    var artifact = await claude.use('artifact');
-    if(!artifact){ showToast('저장 기능을 쓸 수 없습니다 (권한 없음/미지원)'); return; }
     try{
-      await artifact.publish(html, publishedSnapshot);
+      await persistSnapshot(snapshot);
       // only now is it really saved - mark clean against exactly what went out
-      savedJson = publishedSnapshot;
-      lastSavedLabel = label;
+      savedJson = snapshot;
+      lastSavedLabel = '마지막 저장: ' + stamp;
       updateSaveState();
       showToast('저장됨 — ' + stamp);
     }catch(e){
-      showToast('저장 실패: ' + ((e && e.code) || e));   // stays dirty on failure
+      showToast('저장 실패: ' + ((e && e.message) || e));   // stays dirty on failure
     }
   });
   function showToast(msg){

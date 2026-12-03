@@ -73,6 +73,10 @@ Keep implementations canonical across entry points:
 
 ## Existing Editor Integrations
 
-For existing script-based integrations, `scripts/tex_to_state.py`, `state_to_tex.py`, `build_artifact.py`, `check_roundtrip.py`, and `verify_geometry.py` remain entry points to the common implementation.
+For existing script-based integrations, `scripts/tex_to_state.py`, `state_to_tex.py`, `check_roundtrip.py`, and `verify_geometry.py` remain entry points to the common implementation.
 The duplicated `ppp-editor/` tree and root `SKILL.md` have been consolidated: use these root scripts and the installed `wr-wr` skill's visual-editing guidance instead of a separate `ppp-editor` skill link.
-Artifact HTML export remains available through `build_artifact.py`; the local workflow does not require an Artifact service or upload the report to one.
+
+The Artifact HTML export, `scripts/build_artifact.py`, has been retired because the editor is maintained only for the local workflow.
+The local editor server injects the report state into the page and supplies its save transport.
+Opened as a plain file, the page cannot save.
+Edit reports through `scripts/report-edit` or the Windows application instead; releases through `v1.6.1` retain the export for anyone who still needs a standalone page.

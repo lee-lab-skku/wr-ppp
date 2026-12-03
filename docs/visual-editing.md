@@ -63,5 +63,5 @@ The [LaTeX and build reference](../skills/wr-wr/references/latex-and-build.md) d
 
 ## Script Integrations
 
-The [editor integration reference](development/architecture.md#existing-editor-integrations) covers the supported root scripts, Artifact HTML export, and migration from the consolidated `ppp-editor` tree.
-The local workflow does not require an Artifact service or upload the report to one.
+The [editor integration reference](development/architecture.md#existing-editor-integrations) covers the supported root scripts and migration from the consolidated `ppp-editor` tree and the retired Artifact HTML export.
+The editor runs only through the local commands in this guide; `scripts/build_artifact.py` no longer exists, and nothing uploads the report to a service.

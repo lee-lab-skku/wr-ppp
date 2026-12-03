@@ -133,6 +133,13 @@ window.addEventListener('load', function(){ setTimeout(async function(){
   OUT.hasAbstract = !!document.querySelector('.abstract-box');
   OUT.titleEditable = !!document.querySelector('[data-editable="title"]');
 
+  // --- opened as a plain file there is no server to save to --------------
+  var toast = document.getElementById('toast');
+  toast.hidden = true;
+  document.getElementById('saveBtn').click();
+  await new Promise(function(resolve){ setTimeout(resolve, 0); });
+  OUT.saveUnavailableReported = !toast.hidden && document.getElementById('lastSaved').className === 'dirty';
+
   var d = document.createElement('div');
   d.id = 'RESULT';
   d.textContent = '@@' + JSON.stringify(OUT) + '@@';
@@ -164,6 +171,7 @@ CHECKS = [
     ('figure pair splits',            lambda o: o['figShapeAfterSplit'] != o['figShapeStart']),
     ('abstract block present',        lambda o: o['hasAbstract']),
     ('title is editable',             lambda o: o['titleEditable']),
+    ('save without a server is reported', lambda o: o['saveUnavailableReported']),
 ]
 
 

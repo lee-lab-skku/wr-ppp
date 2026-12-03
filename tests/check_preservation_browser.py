@@ -16,6 +16,7 @@ from report_editor.tex_backend import TexBackend
 
 EXPOSE = '''
   window.__sourceTest={state:function(){return STATE;}, dirty:function(){return isDirty();},
+    saved:function(){return JSON.parse(savedJson);},
     flush:function(){return flushLocalSave();},render:function(){renderAll();}};
 '''
 HARNESS = r'''
@@ -40,8 +41,10 @@ window.addEventListener('load',function(){setTimeout(async function(){
   result.originalLabels=api.state().flow.filter(e=>e.type==='figure').flatMap(e=>e.items.map(i=>i.label)).join(',')===
     'fig:calibration-curve,fig:rare-class-errors,fig:seed-variance';
   document.getElementById('saveBtn').click(); await api.flush();
-  var json=JSON.parse(document.getElementById('state-json').textContent);
-  result.exportHasSource=typeof json.preservation.source==='string' && json.preservation.source.includes('% This is an adaptable example');
+  await new Promise(function(resolve){setTimeout(resolve,0);});  // let the click handler finish after its save
+  var json=api.saved();
+  result.savedStateHasSource=typeof json.preservation.source==='string' && json.preservation.source.includes('% This is an adaptable example');
+  result.saveButtonMarksClean=!api.dirty() && /^마지막 저장/.test(document.getElementById('lastSaved').textContent);
  }catch(error){result.error=String(error);}
  var out=document.createElement('pre');out.id='RESULT';out.textContent='@@'+JSON.stringify(result)+'@@';document.body.appendChild(out);
 },300);});
