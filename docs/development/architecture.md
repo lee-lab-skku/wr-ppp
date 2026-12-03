@@ -41,7 +41,7 @@ The Docker workflow is the primary report path; native Windows adapts shared cap
   The stylesheet fetches the fonts from the same release.
   The repository and its distributions therefore include no KaTeX code, styles, or fonts, and a bundled copy would need its license notice restored with it.
   When changing the version, update both URLs and both hashes together, computing the hashes from the published files.
-  Math rendering stays optional, so the editor shows the TeX source when the script is unavailable.
+  The editor shows the TeX source when either the script or the stylesheet fails to load.
 
 ## Source Preservation
 

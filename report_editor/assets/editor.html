@@ -256,7 +256,7 @@
      version and replace both integrity values together. The stylesheet fetches the fonts. -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css"
       integrity="sha512-fHwaWebuwA7NSF5Qg/af4UeDx9XqUpYpOGgubo3yWu+b2IQR4UeQwbb42Ti7gVAjNtVoI/I9TEoYeu9omwcC6g=="
-      crossorigin="anonymous" referrerpolicy="no-referrer">
+      crossorigin="anonymous" referrerpolicy="no-referrer" onload="window.katexStylesLoaded=true">
 
 <div class="toolbar">
   <span class="note">🧪 프로토타입 — ⠿ 손잡이로 같은 박스 안에서 순서 변경, 블록 아래 ＋로 서브섹션 추가·우측 ×로 삭제, 그림/페이지 나눔은 왼쪽 팔레트에서 끌어와 배치(그림은 박스 사이에만). 페이지 나누기는 렌더 모드에서만 실제로 반영되고, 원본·혼합 모드는 한 화면에 쭉 이어서 보여줍니다. 단축키: Ctrl+Z/Y 실행취소·다시실행, Ctrl+S 저장, Ctrl+E 렌더↔혼합, Alt+S 원본 토글, Alt+1/2/3 뷰 지정, 편집 중 Ctrl+Enter 커밋, Esc 편집 종료.</span>
@@ -553,7 +553,9 @@
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
     return s.replace(/(\d+)/g, function(_, i){
       var tex = math[+i];
-      if(window.katex){ try { return katex.renderToString(tex, {throwOnError:false}); } catch(e){} }
+      if(window.katex && window.katexStylesLoaded){
+        try { return window.katex.renderToString(tex, {throwOnError:false}); } catch(e){}
+      }
       return '<code class="math">' + escapeHtml(tex) + '</code>';
     });
   }

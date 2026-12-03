@@ -56,6 +56,7 @@ window.addEventListener('load', function(){ setTimeout(async function(){
   OUT.inlineBold  = !!probe.querySelector('b');
   OUT.inlineCode  = !!probe.querySelector('code');
   OUT.inlineMath  = !!probe.querySelector('.katex');
+  OUT.initialMath = !!document.querySelector('#pages .katex');
   // siunitx binds number and unit with a non-breaking space, as \qty does
   OUT.inlineUnit  = probe.textContent.replace(/ /g,' ').indexOf('50 ms') >= 0;
   OUT.inlineSi    = probe.textContent.replace(/ /g,' ').indexOf('1.71') >= 0 &&
@@ -148,13 +149,30 @@ window.addEventListener('load', function(){ setTimeout(async function(){
 </script>
 """
 
+CSS_FAILURE_HARNESS = r"""
+<script>
+var pages = document.getElementById('pages');
+var formula = pages.querySelector('code.math');
+var result = {
+  scriptLoadedWithoutCss: !!window.katex,
+  texFallback: !!formula && formula.textContent === '\\lambda=0.05' && !pages.querySelector('.katex')
+};
+var output = document.createElement('pre');
+output.textContent = '@@' + JSON.stringify(result) + '@@';
+document.body.appendChild(output);
+</script>
+"""
+
 CHECKS = [
     ('no JS errors',                  lambda o: 'jsError' not in o),
     ('inline \\textbf renders',       lambda o: o['inlineBold']),
     ('inline \\texttt renders',       lambda o: o['inlineCode']),
     ('bold spanning $math$ survives', lambda o: o['inlineBold'] and o['inlineMath']),
     ('KaTeX stylesheet applies',      lambda o: o['katexStyled']),
+    ('initial preview renders math',  lambda o: o['initialMath']),
     ('KaTeX font loads',              lambda o: o['katexFont']),
+    ('KaTeX script loads with CSS blocked', lambda o: o['scriptLoadedWithoutCss']),
+    ('blocked stylesheet leaves one TeX preview', lambda o: o['texFallback']),
     ('\\qty unit renders',            lambda o: o['inlineUnit']),
     ('siunitx variants render',       lambda o: o['inlineSi']),
     ('LaTeX quotes render',           lambda o: o['inlineQuote']),
@@ -175,6 +193,19 @@ CHECKS = [
 ]
 
 
+def browser_result(chrome, page, html):
+    page.write_text(html, encoding='utf-8')
+    dom = subprocess.run([chrome, '--headless', '--disable-gpu', '--no-sandbox',
+                          '--user-data-dir=' + str(page.parent / 'profile'),
+                          '--window-size=1400,1800', '--virtual-time-budget=7000',
+                          '--dump-dom', page.as_uri()],
+                         capture_output=True, text=True, encoding='utf-8', timeout=180).stdout
+    match = re.search(r'@@(\{.*?\})@@', dom, re.S)
+    if not match:
+        raise RuntimeError(f'{page.name} produced no result')
+    return json.loads(match.group(1))
+
+
 def main():
     chrome = next((c for c in ('google-chrome', 'chromium', 'chromium-browser') if shutil.which(c)), None)
     chrome = os.environ.get('WR_BROWSER') or chrome
@@ -188,20 +219,13 @@ def main():
     html = EDITOR.read_text(encoding='utf-8')
     html = html.replace('  renderAll();\n})();', '  window.__inlineMd = inlineMd;\n  renderAll();\n})();')
     with tempfile.TemporaryDirectory() as tmp:
-        page = Path(tmp) / 'harness.html'
-        page.write_text('<!doctype html><html><head><meta charset="utf-8"></head><body>'
-                        + html + HARNESS + '</body></html>', encoding='utf-8')
-        dom = subprocess.run([chrome, '--headless', '--disable-gpu', '--no-sandbox',
-                              '--user-data-dir=' + str(Path(tmp) / 'profile'),
-                              '--window-size=1400,1800', '--virtual-time-budget=7000',
-                              '--dump-dom', page.as_uri()],
-                             capture_output=True, text=True, encoding='utf-8', timeout=180).stdout
-
-    m = re.search(r'@@(\{.*?\})@@', dom, re.S)
-    if not m:
-        print('FAIL: the harness produced no result (page did not finish loading)')
-        return 1
-    out = json.loads(m.group(1))
+        head = '<!doctype html><html><head><meta charset="utf-8">'
+        body = '</head><body>' + html
+        out = browser_result(chrome, Path(tmp) / 'harness.html', head + body + HARNESS + '</body></html>')
+        # Block only external stylesheets. The editor's own inline styles and the CDN script still load.
+        policy = """<meta http-equiv="Content-Security-Policy" content="style-src 'unsafe-inline'">"""
+        out.update(browser_result(chrome, Path(tmp) / 'missing-css.html',
+                                  head + policy + body + CSS_FAILURE_HARNESS + '</body></html>'))
 
     failed = 0
     for label, check in CHECKS:
