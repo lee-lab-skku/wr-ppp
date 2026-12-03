@@ -37,6 +37,11 @@ The Docker workflow is the primary report path; native Windows adapts shared cap
   Keep one HTML source and one implementation of each conversion tool; root script entry points delegate to the shared package.
 - **TeX adapter**: The TeX adapter exposes editing through `scripts/report-edit` and leaves PDF compilation to `report-build`.
 - **Native adapter**: Windows retains its native application and owns form-model conversion and persistence through an adapter to the common editor.
+- **External assets**: The editor page loads KaTeX's script and stylesheet from cdnjs at one pinned version, each with a Subresource Integrity hash.
+  The stylesheet fetches the fonts from the same release.
+  The repository and its distributions therefore include no KaTeX code, styles, or fonts, and a bundled copy would need its license notice restored with it.
+  When changing the version, update both URLs and both hashes together, computing the hashes from the published files.
+  Math rendering stays optional, so the editor shows the TeX source when the script is unavailable.
 
 ## Source Preservation
 

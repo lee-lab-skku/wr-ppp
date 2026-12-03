@@ -31,8 +31,7 @@ class PowerShellTests(unittest.TestCase):
 
     def test_license_files_reject_missing_or_changed_packaged_content(self):
         resources = self.root / 'installed app [test]' / '_internal'
-        names = ('LICENSE.txt', 'NOTICE.txt', 'report_editor/assets/KaTeX-LICENSE.txt',
-                 'report_editor/assets/editor.html')
+        names = ('LICENSE.txt', 'NOTICE.txt')
         for name in names:
             source, target = self.root / name, resources / name
             source.parent.mkdir(parents=True, exist_ok=True)

@@ -61,6 +61,7 @@ python3 /path/to/wr-ppp/scripts/report-edit /path/to/report/main.tex
 ```
 
 It requires host Python 3.9 or newer and saves a separate `main.edited.tex`, preserving the original source.
+The preview renders mathematics with KaTeX loaded from cdnjs, so math display needs network access; editing and saving work without it.
 Read the [visual editing guide](docs/visual-editing.md) for supported edits, source preservation, save conflicts, and PDF validation.
 Native Windows opens the same interface through the application's **시각 편집기** button; see the [Windows guide](windows/README.md).
 
@@ -106,5 +107,4 @@ The project's original code, templates, style files, documentation, and agent sk
 Copyright is held by Advanced Additive Manufacturing Systems Laboratory, Sungkyunkwan University.
 See [NOTICE](NOTICE.txt) for research-content rights and permission to use project-owned template and style material in report sources and generated reports without project attribution or license notices in those reports.
 Third-party components retain their own licenses.
-The shared browser editor includes KaTeX CSS and fonts under the [KaTeX MIT license](report_editor/assets/KaTeX-LICENSE.txt); editor HTML exports retain its full notice.
 Individual contributions are credited in the [Git history](https://github.com/lee-lab-skku/wr-ppp/commits).

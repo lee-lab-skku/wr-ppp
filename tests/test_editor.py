@@ -1,6 +1,7 @@
 """Shared browser transport and both persistence adapters, without TeX or a GUI."""
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -34,7 +35,6 @@ class EditorTests(unittest.TestCase):
         self.source = self.root / 'main.tex'
         self.original = render(sample_state())
         self.source.write_text(self.original, encoding='utf-8')
-        self.katex_license = (TEMPLATE.parent / 'KaTeX-LICENSE.txt').read_text(encoding='utf-8')
 
     def start(self, server):
         url = server.start()
@@ -54,7 +54,6 @@ class EditorTests(unittest.TestCase):
             html = response.read().decode('utf-8')
         self.assertIn('2026-09-21', html)
         self.assertIn('/api/state?token=', html)
-        self.assertIn('BEGIN KATEX LICENSE\n' + self.katex_license + 'END KATEX LICENSE', html)
         self.assertFalse(backend.output.exists())
         state = backend.load()
         state['title'] = 'Edited report'
@@ -91,7 +90,6 @@ class EditorTests(unittest.TestCase):
         with urlopen(url, timeout=5) as response:
             html = response.read().decode()
             self.assertIn('Native', html)
-            self.assertIn('BEGIN KATEX LICENSE\n' + self.katex_license + 'END KATEX LICENSE', html)
         state = server.backend.load()
         state['title'] = 'Native edit'
         with self.post(url, '/api/state', json.dumps({'revision': 0, 'state': state}).encode()) as response:
@@ -99,6 +97,19 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(json.loads(form.read_text(encoding='utf-8'))['title'], 'Native edit')
         self.assertIn('Native edit', form.with_suffix('.tex').read_text(encoding='utf-8'))
         self.assertEqual(saved[0]['title'], 'Native edit')
+
+    def test_katex_assets_share_one_pinned_cdn_version_with_integrity(self):
+        html = TEMPLATE.read_text(encoding='utf-8')
+        tags = re.findall(r'<(?:link|script)\b[^>]*cdnjs\.cloudflare\.com/ajax/libs/KaTeX/[^>]*>', html)
+        versions = {re.search(r'/KaTeX/([^/]+)/katex\.min\.(?:css|js)"', tag).group(1) for tag in tags}
+        self.assertEqual(len(tags), 2, tags)
+        self.assertEqual(len(versions), 1, versions)
+        for tag in tags:
+            self.assertRegex(tag, r'integrity="sha512-[A-Za-z0-9+/]{86}=="')
+            self.assertIn('crossorigin="anonymous"', tag)
+        # The editor ships no KaTeX code, styles or fonts of its own.
+        self.assertNotIn('@font-face', html)
+        self.assertNotIn('data:font/', html)
 
     def test_stale_revision_cannot_overwrite_newer_tab(self):
         backend = TexBackend(self.source)
@@ -159,7 +170,6 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(exported.returncode, 0, exported.stderr)
         html = artifact.read_text(encoding='utf-8')
         self.assertIn('<\\/script> in a report', html)
-        self.assertIn('BEGIN KATEX LICENSE\n' + self.katex_license + 'END KATEX LICENSE', html)
 
 
 if __name__ == '__main__':

@@ -12,7 +12,6 @@ The installer supports Windows 10/11 x64 and installs for the current user.
 Uninstall through Windows Settings; user configuration and authored reports are preserved.
 The installer is not currently code-signed.
 The installation's `_internal` directory contains the project's `LICENSE.txt` and `NOTICE.txt`.
-The editor's KaTeX notice is in `_internal/report_editor/assets/KaTeX-LICENSE.txt` and is also preserved inside exported editor HTML.
 Additional runtime notices are indexed in `_internal/licenses/README.txt`.
 The bundled TeX changes and package notices are described in `tex/README.WeeklyReport.txt` and `tex/tlpkg/wr-licenses/README.txt`.
 `tex/README.WeeklyReport.txt` also identifies the bundled Ghostscript's original source, Windows patch, checksums, and retrieval/application instructions; its repository copy is [TeX-NOTICE.txt](TeX-NOTICE.txt).
@@ -76,6 +75,7 @@ The interface currently uses Korean labels; the English control names in this gu
 The HTML editing interface is shared with the [Docker workflow's visual editor](../README.md#visual-editing).
 The native form, file saving, PDF generation, and administrator screens remain available, and browser edits use the existing Windows report files.
 Line and page breaks may differ between the browser preview and the generated PDF; inspect the final PDF.
+The preview renders mathematics with KaTeX loaded from cdnjs; without network access it shows the TeX source instead, while editing, saving, and PDF generation still work offline.
 
 Use `$a+b$` for inline mathematics and `$$E=mc^2$$` for display mathematics.
 Characters such as `%`, `&`, and `_` outside math are handled automatically.

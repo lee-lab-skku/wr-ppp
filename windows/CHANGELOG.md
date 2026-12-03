@@ -14,7 +14,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 - Expose `notify-issues` through the native CLI using the shared review-message renderer and preview-fingerprint approval, and include its launcher in packaged resources.
   Retain the existing `notify-held` command and GUI hold action for missing-report holds.
 
+### Removed
+
+- Stop bundling `report_editor/assets/KaTeX-LICENSE.txt` and its line in the runtime notice index, because the shared editor now loads KaTeX from cdnjs and the bundle contains no KaTeX styles or fonts.
+  The portable and installed smoke checks compare only the project `LICENSE.txt` and `NOTICE.txt` with the selected checkout; the editor HTML carried an embedded notice before and is no longer part of that comparison.
+
 ### Validation
+
+- Checked the KaTeX notice removal on Linux (WSL2) with Python 3.13.11, in a working tree based on `0f65166`; no portable bundle or installer was built.
+  The Windows suite passed 75 checks with 12 platform skips using pypdf 6.18.0 in a temporary environment, and the common suite passed.
+  `tests/check_license_files.ps1` was run directly through Windows PowerShell 5.1 and PowerShell 7.6 against copied notices: matching files passed, and a modified or missing `NOTICE.txt` failed.
+  Headless Chrome for Testing 159 confirmed that the cdnjs stylesheet styles rendered math and that its font loads, both from the editor file and through the local editor server.
+  The PyInstaller resource list, the generated runtime notice index, and the portable and installed smoke checks remain unexercised on Windows.
 
 - Verified the junction skip fix against `8d1feae`: on Linux Python 3.12.3 the original check reached the mocked symlink denial and failed; after the guard it skips with `Requires Windows junction semantics`.
   The Windows test suite on Linux now passes all 75 checks with 12 platform skips using pypdf 6.19.0.

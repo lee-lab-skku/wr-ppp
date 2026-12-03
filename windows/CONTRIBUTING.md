@@ -44,10 +44,9 @@ Use the shared editor destination lock and fingerprint checks for GUI and browse
 PyInstaller must analyze both the Windows and repository import roots and bundle `report_editor/assets/editor.html` at its package-relative location.
 Source launchers and native test entry points prepare these import roots explicitly; `wr/__init__.py` must remain free of import-path mutations.
 
-Bundle the canonical root `LICENSE.txt` and `NOTICE.txt` as resources, together with `report_editor/assets/KaTeX-LICENSE.txt`.
-Keep the full KaTeX notice inside the editor's document element so both state injection and browser DOM serialization preserve it in standalone HTML.
-The sidecar holds the upstream license verbatim; update its embedded copy together and verify both editor adapters and HTML export.
-Portable and installed smoke checks compare these resources and the attributed HTML byte-for-byte with the selected source checkout through `tests/check_license_files.ps1`.
+Bundle the canonical root `LICENSE.txt` and `NOTICE.txt` as resources.
+The shared editor loads KaTeX from cdnjs instead of including it, so the bundle carries no KaTeX material or notice; the [shared architecture](../docs/development/architecture.md#shared-editor) records that contract and what restoring a bundled copy requires.
+Portable and installed smoke checks compare these resources byte-for-byte with the selected source checkout through `tests/check_license_files.ps1`.
 These checks establish notice preservation for these files, not completeness of all third-party notices or corresponding sources.
 
 Collect runtime notices using the same interpreter as PyInstaller.

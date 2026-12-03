@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- [build] load the shared browser editor's KaTeX stylesheet and fonts from the same pinned cdnjs release as its script, with Subresource Integrity on both, instead of embedding them in the editor page.
+  Math display in the preview needs network access, as its script already did, and falls back to TeX source without it.
+
+### Removed
+
+- [build] remove the KaTeX license file and embedded notice from the shared editor and the Windows distribution, which no longer include KaTeX styles or fonts.
+
 ## [1.6.1] &mdash; 2026-12-03
 
 ### Changed
