@@ -4,3 +4,8 @@
 /skills/**/scripts/** text eol=lf
 # The installed TeX notice is compared byte-for-byte across build platforms.
 /windows/TeX-NOTICE.txt text eol=lf
+# GitHub's language statistics leave out tests and CI, which are not shipped, and count the skills' Markdown.
+/tests/** -linguist-detectable
+/windows/tests/** -linguist-detectable
+/.github/** -linguist-detectable
+/skills/**/*.md linguist-detectable
