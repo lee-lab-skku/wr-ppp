@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] &mdash; 2026-12-03
+
 ### Changed
 
 - [docs] report manuscript and presentation work by what it changes in the research argument or its communication, not by page counts, typesetting, or layout.
@@ -260,7 +262,8 @@ Parent tag: [v1.4.0](https://github.com/lee-lab-skku/wr-ppp/releases/tag/v1.4.0)
 - [docs] a Keep a Changelog release history with component-prefixed entries.
 - [docs] a GitHub badge that reports the latest SemVer tag as the latest repository version.
 
-[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0-rc...v1.6.0
 [1.6.0-rc]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.5.0...v1.6.0-rc
 [1.5.0]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.5.0-rc...v1.5.0
