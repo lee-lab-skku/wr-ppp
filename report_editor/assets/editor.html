@@ -1783,6 +1783,17 @@
     if(btn) setView(btn.dataset.mode);
   });
 
+  // Scripts wait for the KaTeX stylesheet, but a browser may deliver its load event only
+  // after this script has run. Render once more then, so the preview leaves the TeX fallback.
+  var katexStyles = document.querySelector('link[href$="/katex.min.css"]');
+  if(katexStyles && !window.katexStylesLoaded){
+    katexStyles.addEventListener('load', function(){
+      window.katexStylesLoaded = true;
+      var active = document.activeElement;
+      if(window.katex && !(active && active.matches('textarea.edit-src'))) renderAll();
+    });
+  }
+
   renderAll();
 })();
 </script>

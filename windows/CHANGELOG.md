@@ -26,6 +26,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ### Validation
 
+- Tested the shared editor's handling of a late KaTeX stylesheet in Windows Edge 158 with Python 3.12.10, from a working tree based on `0443126`.
+  A temporary copy of the editor page inserted the stylesheet by script and received it after a 1.5-second delay, so its load event followed the first render.
+  The formula stayed as TeX source on `0443126` and rendered once the editor re-rendered on that event.
+  `tests/check_editor_browser.py` passed all 26 checks, and `tests/check_preservation_browser.py` passed in ten of eleven runs.
+  The other run hit that script's 90-second browser timeout, did not recur, and has no identified cause.
+  The delayed-stylesheet page is not a repository test; other browsers, the Windows suite, and the portable and installer smoke runs were not exercised.
+
 - Tested the shared editor and packaged-resource checker on Windows from a working tree based on `21124a9`.
   With only the KaTeX stylesheet blocked, Edge showed unstyled KaTeX output before the fix and TeX source afterward.
   The live Save check persisted a fresh title and rejected a no-op save callback even when the toolbar reported success.
