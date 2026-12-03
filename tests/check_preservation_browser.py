@@ -16,8 +16,7 @@ from report_editor.tex_backend import TexBackend
 
 EXPOSE = '''
   window.__sourceTest={state:function(){return STATE;}, dirty:function(){return isDirty();},
-    saved:function(){return JSON.parse(savedJson);},
-    flush:function(){return flushLocalSave();},render:function(){renderAll();}};
+    flush:function(){return flushLocalSave();},cancelAutosave:function(){clearTimeout(localSaveTimer);}};
 '''
 HARNESS = r'''
 <script>
@@ -40,11 +39,32 @@ window.addEventListener('load',function(){setTimeout(async function(){
   await api.flush(); result.redo=api.state().title==='Browser preservation check';
   result.originalLabels=api.state().flow.filter(e=>e.type==='figure').flatMap(e=>e.items.map(i=>i.label)).join(',')===
     'fig:calibration-curve,fig:rare-class-errors,fig:seed-variance';
-  document.getElementById('saveBtn').click(); await api.flush();
-  await new Promise(function(resolve){setTimeout(resolve,0);});  // let the click handler finish after its save
-  var json=api.saved();
-  result.savedStateHasSource=typeof json.preservation.source==='string' && json.preservation.source.includes('% This is an adaptable example');
-  result.saveButtonMarksClean=!api.dirty() && /^마지막 저장/.test(document.getElementById('lastSaved').textContent);
+  var label=document.getElementById('lastSaved');
+  var postedState=null, dirtyBeforeAck=false;
+  var realFetch=window.fetch;
+  window.fetch=async function(url, options){
+    var response=await realFetch(url, options);
+    if(response.ok && options.method==='POST' && url.startsWith('/api/state?')){
+      postedState=JSON.parse(options.body).state;
+      dirtyBeforeAck=api.dirty() && label.classList.contains('dirty');
+    }
+    return response;
+  };
+  var buttonFinished=new Promise(function(resolve){
+    var observer=new MutationObserver(function(){observer.disconnect(); resolve();});
+    observer.observe(document.getElementById('toast'),{childList:true});
+  });
+  document.querySelector('[data-editable="title"]').click();
+  ta=document.activeElement; ta.value='Manual save preservation check';
+  ta.dispatchEvent(new Event('input',{bubbles:true}));
+  document.getElementById('saveBtn').click();
+  // Input and blur can both schedule a save. Cancel the debounce before yielding to the browser.
+  api.cancelAutosave();
+  await buttonFinished;
+  result.saveButtonPostedTitle=!!postedState && postedState.title==='Manual save preservation check';
+  result.savedStateHasSource=!!postedState && postedState.preservation.source.includes('% This is an adaptable example');
+  result.dirtyUntilSaveAcknowledged=dirtyBeforeAck;
+  result.saveButtonMarksClean=!api.dirty() && /^마지막 저장/.test(label.textContent);
  }catch(error){result.error=String(error);}
  var out=document.createElement('pre');out.id='RESULT';out.textContent='@@'+JSON.stringify(result)+'@@';document.body.appendChild(out);
 },300);});
@@ -83,7 +103,7 @@ def main():
             for name, value in checks.items():
                 print(('ok: ' if value is True else 'FAIL: ') + name + ': ' + str(value))
             actual = backend.output.read_bytes()
-            expected = original.replace(b'Calibration-Aware Classification in the Low-Data Regime', b'Browser preservation check')
+            expected = original.replace(b'Calibration-Aware Classification in the Low-Data Regime', b'Manual save preservation check')
             checks['exactEditedSource'] = actual == expected
             print('exactEditedSource:', checks['exactEditedSource'])
             return 0 if checks and all(v is True for v in checks.values()) else 1
