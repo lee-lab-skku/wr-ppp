@@ -18,6 +18,7 @@ Select the checks for the affected editor behavior:
 
 - **Adapters**: For shared editor changes, exercise both the TeX and Windows form adapters with `python3 -B -m unittest discover -s tests -p 'test_editor.py' -v`.
 - **Rendering**: Run `python3 tests/check_editor_geometry.py`, `node tests/test_inline_render.js`, and `python3 tests/check_editor_browser.py` for layout constants, inline rendering, and browser behavior respectively; the browser check needs Chrome/Chromium or native Windows Edge (`WR_BROWSER` overrides discovery).
+  The browser check loads KaTeX from cdnjs, so its math rendering, stylesheet, and font checks fail without network access.
 - **Persistence**: Run `node tests/test_editor_saves.js` for controlled save ordering and `python3 tests/check_preservation_browser.py` for the live source-backed editor, persistence, and undo/redo.
 - **Command compatibility**: The former browser-check path `tests/run_tests.py` is now `tests/check_editor_browser.py`; `scripts/verify_geometry.py` remains a compatibility entry point for the geometry check.
 

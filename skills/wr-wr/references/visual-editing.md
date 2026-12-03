@@ -24,7 +24,7 @@ Do not strip content or weaken preservation checks to force a structural operati
 `check_roundtrip.py` checks exact source preservation; similarity is diagnostic, not proof of rendering equivalence.
 Compare exported changes with the original, including references, comments, scientific notation, and list hierarchy.
 
-Keep source metadata when passing versioned state through JSON or HTML; legacy state cannot reconstruct source it never stored.
+Keep source metadata when passing versioned state through JSON; legacy state cannot reconstruct source it never stored.
 If concurrent browser, form, or external edits cause a save conflict, preserve unsaved work and reopen to reconcile it rather than retrying a stale overwrite.
 Apply the relevant notation and reference checks in [LaTeX and Build Support](latex-and-build.md) to exported LaTeX; browser rendering alone does not establish compliance.
 Do not reword user-edited text while transferring state.
@@ -35,9 +35,12 @@ The browser uses the shared page dimensions but does not guarantee XeLaTeX pagin
 Use the existing `report-build` path and the same reporting date when PDF validation is needed, following [Match Layout Work to the Stage](latex-and-build.md#match-layout-work-to-the-stage).
 Editing in the browser does not itself advance an initial draft into finalization; defer incidental cosmetic fixes unless the user requested them, and apply full page-count and content review during editorial revision or finalization.
 
-## Existing Artifact Integrations
+## Script Integrations
 
-The root `scripts/` conversion and HTML-generation entry points delegate to the common implementation.
-For an explicitly requested Artifact workflow, run `check_roundtrip.py` before import, use `tex_to_state.py` and `build_artifact.py`, and read the edited JSON from the `state-json` script element before running `state_to_tex.py` to a separate output for review.
+The root `scripts/` conversion entry points delegate to the common implementation.
+When a task converts state directly, run `check_roundtrip.py` before `tex_to_state.py`, and write `state_to_tex.py` output to a separate file for review.
 Retain full-resolution image originals in the report directory.
-Do not assume an Artifact tool or another report-authoring skill is available, and do not publish report contents merely to use the local editor.
+
+The Artifact HTML export and `build_artifact.py` have been retired.
+If the user asks for an Artifact editing workflow, say that the repository no longer provides one and offer the local editor instead.
+Do not publish report contents to an external service to edit them.

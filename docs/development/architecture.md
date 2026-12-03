@@ -37,6 +37,11 @@ The Docker workflow is the primary report path; native Windows adapts shared cap
   Keep one HTML source and one implementation of each conversion tool; root script entry points delegate to the shared package.
 - **TeX adapter**: The TeX adapter exposes editing through `scripts/report-edit` and leaves PDF compilation to `report-build`.
 - **Native adapter**: Windows retains its native application and owns form-model conversion and persistence through an adapter to the common editor.
+- **External assets**: The editor page loads KaTeX's script and stylesheet from cdnjs at one pinned version, each with a Subresource Integrity hash.
+  The stylesheet fetches the fonts from the same release.
+  The repository and its distributions therefore include no KaTeX code, styles, or fonts, and a bundled copy would need its license notice restored with it.
+  When changing the version, update both URLs and both hashes together, computing the hashes from the published files.
+  The editor shows the TeX source when either the script or the stylesheet fails to load.
 
 ## Source Preservation
 
@@ -68,6 +73,10 @@ Keep implementations canonical across entry points:
 
 ## Existing Editor Integrations
 
-For existing script-based integrations, `scripts/tex_to_state.py`, `state_to_tex.py`, `build_artifact.py`, `check_roundtrip.py`, and `verify_geometry.py` remain entry points to the common implementation.
+For existing script-based integrations, `scripts/tex_to_state.py`, `state_to_tex.py`, `check_roundtrip.py`, and `verify_geometry.py` remain entry points to the common implementation.
 The duplicated `ppp-editor/` tree and root `SKILL.md` have been consolidated: use these root scripts and the installed `wr-wr` skill's visual-editing guidance instead of a separate `ppp-editor` skill link.
-Artifact HTML export remains available through `build_artifact.py`; the local workflow does not require an Artifact service or upload the report to one.
+
+The Artifact HTML export, `scripts/build_artifact.py`, has been retired because the editor is maintained only for the local workflow.
+The local editor server injects the report state into the page and supplies its save transport.
+Opened as a plain file, the page cannot save.
+Edit reports through `scripts/report-edit` or the Windows application instead; releases through `v1.6.1` retain the export for anyone who still needs a standalone page.

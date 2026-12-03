@@ -27,19 +27,18 @@ class PowerShellTests(unittest.TestCase):
     def run_ps(self, shell, script, *args, extra_env=None):
         return subprocess.run([shell, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script), *args],
                               cwd=self.root.parent, env={**self.env, **(extra_env or {})},
-                              capture_output=True, encoding='utf-8', timeout=90)
+                              capture_output=True, encoding='utf-8', errors='backslashreplace', timeout=90)
 
-    def test_license_files_reject_missing_or_changed_packaged_content(self):
+    def test_packaged_resources_reject_missing_or_changed_content(self):
         resources = self.root / 'installed app [test]' / '_internal'
-        names = ('LICENSE.txt', 'NOTICE.txt', 'report_editor/assets/KaTeX-LICENSE.txt',
-                 'report_editor/assets/editor.html')
+        names = ('LICENSE.txt', 'NOTICE.txt', 'report_editor/assets/editor.html')
         for name in names:
             source, target = self.root / name, resources / name
             source.parent.mkdir(parents=True, exist_ok=True)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, source)
             shutil.copyfile(source, target)
-        checker = ROOT / 'windows/tests/check_license_files.ps1'
+        checker = ROOT / 'windows/tests/check_packaged_resources.ps1'
         for shell in SHELLS:
             with self.subTest(shell=shell, case='complete'):
                 result = self.run_ps(shell, checker, '-SourceRoot', str(self.root),

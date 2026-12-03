@@ -26,7 +26,7 @@ Shared authoring requirements remain in [Report Policy](report-policy.md), and [
 | Report location, identity, scaffolding, and comment preservation | [Report Conventions](../skills/wr-wr/references/report-conventions.md) |
 | Evidence, author perspective, editorial stages, and content revision | [Content Quality](../skills/wr-wr/references/content-quality.md) |
 | Package use, LaTeX repair, body-reference checks, and PDF validation | [LaTeX and Build Support](../skills/wr-wr/references/latex-and-build.md) |
-| Agent assistance with the visual editor and Artifact integrations | [Visual Editing Assistance](../skills/wr-wr/references/visual-editing.md) |
+| Agent assistance with the visual editor and script integrations | [Visual Editing Assistance](../skills/wr-wr/references/visual-editing.md) |
 | Administrator configuration schema and authorized search roots | [Manager Manifest](../skills/admin-wr/references/manager-manifest.md) |
 | Discovery, evidence-based selection, issue review, approval, and publication | [Rollup Workflow](../skills/admin-wr/references/rollup-workflow.md) |
 | Plan and execution TSV records, state/approval pairs, and cover presentation | [Bundle Plan and Execution Formats](../skills/admin-wr/references/rollup-workflow/formats.md) |

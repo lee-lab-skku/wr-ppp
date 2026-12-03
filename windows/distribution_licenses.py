@@ -119,7 +119,6 @@ def collect_runtime(output, scripts, python_root=None, distributions=None, binar
     index.write_text('Third-party runtime notices\nPaths below are relative to _internal.\n\n' + '\n'.join(
         f'{name} {item["version"]}\n' + '\n'.join(item['files']) for name, item in components.items()) +
         '\n\nPyInstaller runtime-hook sources and attribution: licenses/pyinstaller/runtime-hooks/\n'
-        'KaTeX: report_editor/assets/KaTeX-LICENSE.txt\n'
         'Bundled TeX: ../tex/README.WeeklyReport.txt and ../tex/tlpkg/wr-licenses/README.txt\n', encoding='utf-8')
     files['licenses/README.txt'] = digest(index)
     toc.append(('licenses/README.txt', str(index), 'DATA'))

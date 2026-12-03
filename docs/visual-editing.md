@@ -22,6 +22,12 @@ The command is available directly from the checkout; `setup.sh` continues to ins
 
 The native Windows application retains its form editor, PDF generation, and administrator screens; its **시각 편집기** button opens this shared browser editor with the existing `.wr.json` save workflow described in the [Windows guide](../windows/README.md).
 
+## Network Access
+
+The editor page loads KaTeX, its stylesheet, and its fonts from cdnjs to render mathematics in the preview.
+Without network access, formulas appear as their TeX source, while editing, saving, and the PDF build work as usual.
+The browser requests only those KaTeX files; report content stays on the local machine.
+
 ## Supported Edits and Source Preservation
 
 The editor retains the original TeX, including the commented example template, preamble, labels, figure order, table columns, whitespace, and line endings.
@@ -57,5 +63,5 @@ The [LaTeX and build reference](../skills/wr-wr/references/latex-and-build.md) d
 
 ## Script Integrations
 
-The [editor integration reference](development/architecture.md#existing-editor-integrations) covers the supported root scripts, Artifact HTML export, and migration from the consolidated `ppp-editor` tree.
-The local workflow does not require an Artifact service or upload the report to one.
+The [editor integration reference](development/architecture.md#existing-editor-integrations) covers the supported root scripts and migration from the consolidated `ppp-editor` tree and the retired Artifact HTML export.
+The editor runs only through the local commands in this guide; `scripts/build_artifact.py` no longer exists, and nothing uploads the report to a service.

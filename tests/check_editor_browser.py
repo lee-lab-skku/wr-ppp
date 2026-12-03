@@ -23,7 +23,6 @@ EDITOR = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / 'report_edito
 HARNESS = r"""
 <script>
 var OUT = {};
-var EXPECTED_KATEX_LICENSE = __KATEX_LICENSE_JSON__;
 window.onerror = function(m,u,l){ OUT.jsError = m + ' @' + l; };
 function rc(el){ var r = el.getBoundingClientRect(); return {x:r.left+Math.min(30,r.width/2), y:r.top+r.height/2}; }
 function press(el, x, y){
@@ -57,12 +56,26 @@ window.addEventListener('load', function(){ setTimeout(async function(){
   OUT.inlineBold  = !!probe.querySelector('b');
   OUT.inlineCode  = !!probe.querySelector('code');
   OUT.inlineMath  = !!probe.querySelector('.katex');
+  OUT.initialMath = !!document.querySelector('#pages .katex');
   // siunitx binds number and unit with a non-breaking space, as \qty does
   OUT.inlineUnit  = probe.textContent.replace(/ /g,' ').indexOf('50 ms') >= 0;
   OUT.inlineSi    = probe.textContent.replace(/ /g,' ').indexOf('1.71') >= 0 &&
                     probe.textContent.replace(/ /g,' ').indexOf('10–25 µm') >= 0 &&
                     probe.textContent.indexOf('41.8') >= 0;
   OUT.inlineQuote = probe.textContent.indexOf('“') >= 0;
+
+  // --- KaTeX stylesheet and fonts arrive from the CDN -------------------
+  // Unstyled KaTeX output shows its MathML copy beside the HTML one, so the
+  // script loading is not enough: the pinned stylesheet has to apply as well.
+  document.body.appendChild(probe);
+  var katexEl = probe.querySelector('.katex'), mathml = probe.querySelector('.katex-mathml');
+  OUT.katexStyled = !!katexEl && getComputedStyle(katexEl).fontFamily.indexOf('KaTeX_Main') >= 0 &&
+                    !!mathml && getComputedStyle(mathml).position === 'absolute';
+  try{
+    var faces = await document.fonts.load('10px KaTeX_Main');
+    OUT.katexFont = faces.length > 0 && faces.every(function(face){ return face.status === 'loaded'; });
+  }catch(e){ OUT.katexFont = false; }
+  probe.remove();
 
   // --- view modes ------------------------------------------------------
   OUT.hybridPages = document.querySelectorAll('.page').length;
@@ -121,14 +134,12 @@ window.addEventListener('load', function(){ setTimeout(async function(){
   OUT.hasAbstract = !!document.querySelector('.abstract-box');
   OUT.titleEditable = !!document.querySelector('[data-editable="title"]');
 
-  // Capture the real save handler's output locally, without an Artifact service.
-  var publishedHtml = '';
-  window.claude = {use: async function(){ return {publish: async function(html){
-    publishedHtml = html;
-  }}; }};
+  // --- opened as a plain file there is no server to save to --------------
+  var toast = document.getElementById('toast');
+  toast.hidden = true;
   document.getElementById('saveBtn').click();
   await new Promise(function(resolve){ setTimeout(resolve, 0); });
-  OUT.exportKeepsLicense = publishedHtml.indexOf(EXPECTED_KATEX_LICENSE) !== -1;
+  OUT.saveUnavailableReported = !toast.hidden && document.getElementById('lastSaved').className === 'dirty';
 
   var d = document.createElement('div');
   d.id = 'RESULT';
@@ -138,11 +149,30 @@ window.addEventListener('load', function(){ setTimeout(async function(){
 </script>
 """
 
+CSS_FAILURE_HARNESS = r"""
+<script>
+var pages = document.getElementById('pages');
+var formula = pages.querySelector('code.math');
+var result = {
+  scriptLoadedWithoutCss: !!window.katex,
+  texFallback: !!formula && formula.textContent === '\\lambda=0.05' && !pages.querySelector('.katex')
+};
+var output = document.createElement('pre');
+output.textContent = '@@' + JSON.stringify(result) + '@@';
+document.body.appendChild(output);
+</script>
+"""
+
 CHECKS = [
     ('no JS errors',                  lambda o: 'jsError' not in o),
     ('inline \\textbf renders',       lambda o: o['inlineBold']),
     ('inline \\texttt renders',       lambda o: o['inlineCode']),
     ('bold spanning $math$ survives', lambda o: o['inlineBold'] and o['inlineMath']),
+    ('KaTeX stylesheet applies',      lambda o: o['katexStyled']),
+    ('initial preview renders math',  lambda o: o['initialMath']),
+    ('KaTeX font loads',              lambda o: o['katexFont']),
+    ('KaTeX script loads with CSS blocked', lambda o: o['scriptLoadedWithoutCss']),
+    ('blocked stylesheet leaves one TeX preview', lambda o: o['texFallback']),
     ('\\qty unit renders',            lambda o: o['inlineUnit']),
     ('siunitx variants render',       lambda o: o['inlineSi']),
     ('LaTeX quotes render',           lambda o: o['inlineQuote']),
@@ -159,8 +189,21 @@ CHECKS = [
     ('figure pair splits',            lambda o: o['figShapeAfterSplit'] != o['figShapeStart']),
     ('abstract block present',        lambda o: o['hasAbstract']),
     ('title is editable',             lambda o: o['titleEditable']),
-    ('HTML save preserves KaTeX license', lambda o: o['exportKeepsLicense']),
+    ('save without a server is reported', lambda o: o['saveUnavailableReported']),
 ]
+
+
+def browser_result(chrome, page, html):
+    page.write_text(html, encoding='utf-8')
+    dom = subprocess.run([chrome, '--headless', '--disable-gpu', '--no-sandbox',
+                          '--user-data-dir=' + str(page.parent / 'profile'),
+                          '--window-size=1400,1800', '--virtual-time-budget=7000',
+                          '--dump-dom', page.as_uri()],
+                         capture_output=True, text=True, encoding='utf-8', timeout=180).stdout
+    match = re.search(r'@@(\{.*?\})@@', dom, re.S)
+    if not match:
+        raise RuntimeError(f'{page.name} produced no result')
+    return json.loads(match.group(1))
 
 
 def main():
@@ -175,23 +218,18 @@ def main():
 
     html = EDITOR.read_text(encoding='utf-8')
     html = html.replace('  renderAll();\n})();', '  window.__inlineMd = inlineMd;\n  renderAll();\n})();')
-    license_text = (HERE.parent / 'report_editor/assets/KaTeX-LICENSE.txt').read_text(encoding='utf-8')
-    harness = HARNESS.replace('__KATEX_LICENSE_JSON__', json.dumps(license_text))
     with tempfile.TemporaryDirectory() as tmp:
-        page = Path(tmp) / 'harness.html'
-        page.write_text('<!doctype html><html><head><meta charset="utf-8"></head><body>'
-                        + html + harness + '</body></html>', encoding='utf-8')
-        dom = subprocess.run([chrome, '--headless', '--disable-gpu', '--no-sandbox',
-                              '--user-data-dir=' + str(Path(tmp) / 'profile'),
-                              '--window-size=1400,1800', '--virtual-time-budget=7000',
-                              '--dump-dom', page.as_uri()],
-                             capture_output=True, text=True, encoding='utf-8', timeout=180).stdout
-
-    m = re.search(r'@@(\{.*?\})@@', dom, re.S)
-    if not m:
-        print('FAIL: the harness produced no result (page did not finish loading)')
-        return 1
-    out = json.loads(m.group(1))
+        head = '<!doctype html><html><head><meta charset="utf-8">'
+        body = '</head><body>' + html
+        # Block only external stylesheets. The editor's own inline styles and the CDN script still load.
+        policy = """<meta http-equiv="Content-Security-Policy" content="style-src 'unsafe-inline'">"""
+        try:
+            out = browser_result(chrome, Path(tmp) / 'harness.html', head + body + HARNESS + '</body></html>')
+            out.update(browser_result(chrome, Path(tmp) / 'missing-css.html',
+                                      head + policy + body + CSS_FAILURE_HARNESS + '</body></html>'))
+        except RuntimeError as error:
+            print(f'FAIL: {error} (page did not finish loading)')
+            return 1
 
     failed = 0
     for label, check in CHECKS:

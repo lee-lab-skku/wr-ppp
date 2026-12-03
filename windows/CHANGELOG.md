@@ -14,7 +14,37 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 - Expose `notify-issues` through the native CLI using the shared review-message renderer and preview-fingerprint approval, and include its launcher in packaged resources.
   Retain the existing `notify-held` command and GUI hold action for missing-report holds.
 
+### Changed
+
+- Have the shared editor's save button call the transport that the local editor server installs, replacing the publish shim kept for the retired Artifact HTML export.
+  The native adapter, its form persistence, and its save callbacks are unchanged.
+
+### Removed
+
+- Stop bundling `report_editor/assets/KaTeX-LICENSE.txt` and its line in the runtime notice index, because the shared editor now loads KaTeX from cdnjs and the bundle contains no KaTeX styles or fonts.
+  The portable and installed smoke checks still compare the project notices and the package-relative editor HTML with the selected checkout.
+
 ### Validation
+
+- Tested the shared editor's handling of a late KaTeX stylesheet in Windows Edge 158 with Python 3.12.10, from a working tree based on `0443126`.
+  A temporary copy of the editor page inserted the stylesheet by script and received it after a 1.5-second delay, so its load event followed the first render.
+  The formula stayed as TeX source on `0443126` and rendered once the editor re-rendered on that event.
+  `tests/check_editor_browser.py` passed all 26 checks, and `tests/check_preservation_browser.py` passed in ten of eleven runs.
+  The other run hit that script's 90-second browser timeout, did not recur, and has no identified cause.
+  The delayed-stylesheet page is not a repository test; other browsers, the Windows suite, and the portable and installer smoke runs were not exercised.
+
+- Tested the shared editor and packaged-resource checker on Windows from a working tree based on `21124a9`.
+  With only the KaTeX stylesheet blocked, Edge showed unstyled KaTeX output before the fix and TeX source afterward.
+  The live Save check persisted a fresh title and rejected a no-op save callback even when the toolbar reported success.
+  The PowerShell fixture accepted matching resources and rejected each missing or modified template or notice.
+  Full portable and installer smoke runs still require built artifacts.
+
+- Checked the KaTeX notice removal and the shared save-transport change on Linux (WSL2) with Python 3.13.11, in a working tree based on `0f65166`; no portable bundle or installer was built.
+  The Windows suite passed 75 checks with 12 platform skips using pypdf 6.18.0 in a temporary environment, and the common suite passed.
+  `tests/check_license_files.ps1` was run directly through Windows PowerShell 5.1 and PowerShell 7.6 against copied notices: matching files passed, and a modified or missing `NOTICE.txt` failed.
+  Headless Chrome for Testing 159 confirmed that the cdnjs stylesheet styles rendered math and that its font loads, both from the editor file and through the local editor server.
+  The shared-editor tests passed for both adapters, including a native form session, and the live browser check saved through the button and marked the page clean.
+  The PyInstaller resource list, the generated runtime notice index, and the portable and installed smoke checks remain unexercised on Windows.
 
 - Verified the junction skip fix against `8d1feae`: on Linux Python 3.12.3 the original check reached the mocked symlink denial and failed; after the guard it skips with `Requires Windows junction semantics`.
   The Windows test suite on Linux now passes all 75 checks with 12 platform skips using pypdf 6.19.0.

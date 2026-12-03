@@ -18,13 +18,21 @@ from urllib.parse import parse_qs, urlsplit
 from .persistence import ConflictError
 
 from . import TEMPLATE
-from .build_artifact import build
 
 IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.pdf'}
+STATE_MARK = '<script id="state-json" type="application/json">'
+
+
+def _inject_state(template, state):
+    """Replace the template's sample state; '</' is escaped so text cannot close the element."""
+    start = template.index(STATE_MARK) + len(STATE_MARK)
+    end = template.index('</script>', start)
+    body = json.dumps(state, ensure_ascii=False, indent=1).replace('</', '<\\/')
+    return template[:start] + '\n' + body + '\n' + template[end:]
 
 
 def _editor_html(template, state, token, revision=0):
-    html = build(state, template)
+    html = _inject_state(template, state)
     bridge = r'''
   var localSaveTimer = null, localRevision = __REVISION__;
   var localPending = null, localFlight = null, localConflict = false;
@@ -83,10 +91,10 @@ def _editor_html(template, state, token, revision=0):
       });
     }).catch(function(){ showToast('이미지 원본 저장 실패'); });
   };
-  window.claude={use:async function(){return {publish:async function(_html, snapshot){
+  persistSnapshot=async function(snapshot){
     localSave(snapshot);
     await flushLocalSave();
-  }}}};
+  };
 '''.replace('__TOKEN__', token).replace('__REVISION__', str(revision))
     return html.replace('  renderAll();\n})();', bridge + '\n  renderAll();\n})();')
 
