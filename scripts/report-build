@@ -222,6 +222,25 @@ then
 
     echo "written: $DEST" >&2
 else
+    # A missing, stopped or inaccessible Docker fails the same pipeline;
+    # name it instead of blaming LaTeX (classification as in admin-preflight).
+    if ! command -v docker >/dev/null 2>&1; then
+        echo "Docker CLI not found in PATH, so the report was not compiled." >&2
+        exit 1
+    fi
+    if ! docker_info_error="$(docker info 2>&1 </dev/null >/dev/null)"; then
+        case "$(printf '%s' "$docker_info_error" | LC_ALL=C tr '[:upper:]' '[:lower:]')" in
+            *permission\ denied*|*access\ is\ denied*|*operation\ not\ permitted*)
+                echo "Docker socket access was denied, so the report was not compiled." >&2
+                echo "Check that your account can run Docker containers, then run report-build again." >&2
+                ;;
+            *)
+                echo "Docker is not reachable, so the report was not compiled." >&2
+                echo "Start the Docker daemon (for example Docker Desktop) and run report-build again." >&2
+                ;;
+        esac
+        exit 1
+    fi
     echo "LaTeX build failed." >&2
     exit 1
 fi

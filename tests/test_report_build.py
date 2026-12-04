@@ -92,3 +92,54 @@ class ReportSerialTests(unittest.TestCase):
         self.assertIn("LaTeX build succeeded, but the PDF could not be written", result.stderr)
         self.assertNotIn("written:", result.stderr)
         self.assertEqual(target.read_bytes(), b"previous")
+
+    def test_unreachable_docker_is_reported_instead_of_latex_failure(self):
+        # Substitute a stopped daemon: every docker call fails as the real client does.
+        docker = self.bin / "docker"
+        docker.write_text(
+            "#!/bin/sh\ncat >/dev/null\n"
+            "echo 'Cannot connect to the Docker daemon' >&2\nexit 1\n"
+        )
+        result = subprocess.run(
+            ["bash", str(self.repo / "scripts/report-build")],
+            cwd=self.source,
+            env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"),
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Docker is not reachable", result.stderr)
+        self.assertNotIn("LaTeX build failed", result.stderr)
+        self.assertFalse((self.output / "current report.pdf").exists())
+
+    def test_latex_failure_with_reachable_docker_keeps_latex_message(self):
+        docker = self.bin / "docker"
+        docker.write_text(
+            "#!/bin/sh\ncat >/dev/null\n"
+            "[ \"$1\" = info ] && exit 0\nexit 1\n"
+        )
+        result = subprocess.run(
+            ["bash", str(self.repo / "scripts/report-build")],
+            cwd=self.source,
+            env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"),
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("LaTeX build failed", result.stderr)
+        self.assertNotIn("Docker is not reachable", result.stderr)
+
+    def test_denied_docker_socket_is_reported_as_access_problem(self):
+        docker = self.bin / "docker"
+        docker.write_text(
+            "#!/bin/sh\ncat >/dev/null\n"
+            "echo 'permission denied while trying to connect to the Docker daemon socket' >&2\nexit 1\n"
+        )
+        result = subprocess.run(
+            ["bash", str(self.repo / "scripts/report-build")],
+            cwd=self.source,
+            env=dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}"),
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Docker socket access was denied", result.stderr)
+        self.assertNotIn("Docker is not reachable", result.stderr)
+        self.assertNotIn("LaTeX build failed", result.stderr)
