@@ -14,6 +14,9 @@ For the Bash/Docker workflow, make sure that:
 
 - Bash and Docker are installed.
 - The Docker daemon is running and your account can run Docker containers.
+  If it stops later or your account loses access, `report-build` reports
+  that Docker is unreachable or that socket access was denied instead of a
+  LaTeX failure; fix that and rerun the build.
 - You can use `sudo` during setup to install `report-build` under
   `/usr/local/bin`.
 
