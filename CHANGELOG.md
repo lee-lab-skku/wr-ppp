@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-beta] &mdash; 2026-12-08
+
 ### Fixed
 
 - [build] report a missing Docker CLI, an unreachable Docker daemon, or denied socket access when a build fails for that reason, instead of "LaTeX build failed".
@@ -278,7 +280,8 @@ Parent tag: [v1.4.0](https://github.com/lee-lab-skku/wr-ppp/releases/tag/v1.4.0)
 - [docs] a Keep a Changelog release history with component-prefixed entries.
 - [docs] a GitHub badge that reports the latest SemVer tag as the latest repository version.
 
-[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0-beta...HEAD
+[2.0.0-beta]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.1...v2.0.0-beta
 [1.6.1]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0-rc...v1.6.0
 [1.6.0-rc]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.5.0...v1.6.0-rc
