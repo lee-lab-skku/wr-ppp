@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [build] report a missing Docker CLI, an unreachable Docker daemon, or denied socket access when a build fails for that reason, instead of "LaTeX build failed".
+
 ### Changed
 
 - [build] load the shared browser editor's KaTeX stylesheet and fonts from the same pinned cdnjs release as its script, with Subresource Integrity on both, instead of embedding them in the editor page.
