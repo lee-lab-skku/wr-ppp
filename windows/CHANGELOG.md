@@ -9,10 +9,26 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ## Unreleased
 
-### Added
+## 2026-12-18 &mdash; Native administrator removal
 
-- Expose `notify-issues` through the native CLI using the shared review-message renderer and preview-fingerprint approval, and include its launcher in packaged resources.
-  Retain the existing `notify-held` command and GUI hold action for missing-report holds.
+Changes: [ee82d25](https://github.com/lee-lab-skku/wr-ppp/commit/ee82d25), merged in [#6](https://github.com/lee-lab-skku/wr-ppp/pull/6).
+
+### Removed
+
+- Remove the native administrator module, its CLI and GUI controls, and the Slack command loaders.
+  Native setup registers only `wr-wr` and preserves unused configuration keys.
+  Packaging excludes the administrator skill, notification scripts, and the roster's timezone dependency.
+
+### Validation
+
+- Tested the administrator removal in a Linux working tree based on `0f35f1e` with Python 3.13 and pypdf 6.18.0.
+  The native suite passed with 12 Windows-specific skips, and the hidden Tk smoke check confirmed two tabs and individual report saving.
+  The common suite passed with local HTTP sockets available.
+  Native Windows, PowerShell, TinyTeX, packaged binaries, and installer checks remain untested for this change.
+
+## 2026-12-03 &mdash; Shared editor KaTeX delivery and save transport
+
+Changes: [0d95ddf](https://github.com/lee-lab-skku/wr-ppp/commit/0d95ddf), [21124a9](https://github.com/lee-lab-skku/wr-ppp/commit/21124a9), [0443126](https://github.com/lee-lab-skku/wr-ppp/commit/0443126), and [f085126](https://github.com/lee-lab-skku/wr-ppp/commit/f085126), merged in [#4](https://github.com/lee-lab-skku/wr-ppp/pull/4).
 
 ### Changed
 
@@ -21,18 +37,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ### Removed
 
-- Remove the native administrator module, its CLI and GUI controls, and the Slack command loaders.
-  Native setup registers only `wr-wr` and preserves unused configuration keys.
-  Packaging excludes the administrator skill, notification scripts, and the roster's timezone dependency.
 - Stop bundling `report_editor/assets/KaTeX-LICENSE.txt` and its line in the runtime notice index, because the shared editor now loads KaTeX from cdnjs and the bundle contains no KaTeX styles or fonts.
   The portable and installed smoke checks still compare the project notices and the package-relative editor HTML with the selected checkout.
 
 ### Validation
-
-- Tested the administrator removal in a Linux working tree based on `0f35f1e` with Python 3.13 and pypdf 6.18.0.
-  The native suite passed with 12 Windows-specific skips, and the hidden Tk smoke check confirmed two tabs and individual report saving.
-  The common suite passed with local HTTP sockets available.
-  Native Windows, PowerShell, TinyTeX, packaged binaries, and installer checks remain untested for this change.
 
 - Tested the shared editor's handling of a late KaTeX stylesheet in Windows Edge 158 with Python 3.12.10, from a working tree based on `0443126`.
   A temporary copy of the editor page inserted the stylesheet by script and received it after a 1.5-second delay, so its load event followed the first render.
@@ -54,6 +62,21 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
   The shared-editor tests passed for both adapters, including a native form session, and the live browser check saved through the button and marked the page clean.
   The PyInstaller resource list, the generated runtime notice index, and the portable and installed smoke checks remain unexercised on Windows.
 
+## 2026-10-04 &mdash; Review-issue notifications and junction check
+
+Changes: [8d1feae](https://github.com/lee-lab-skku/wr-ppp/commit/8d1feae) and [d8ade9f](https://github.com/lee-lab-skku/wr-ppp/commit/d8ade9f).
+
+### Added
+
+- Expose `notify-issues` through the native CLI using the shared review-message renderer and preview-fingerprint approval, and include its launcher in packaged resources.
+  Retain the existing `notify-held` command and GUI hold action for missing-report holds.
+
+### Fixed
+
+- Skip the mocked Windows junction fallback check on non-Windows hosts, matching the adjacent Windows link checks.
+
+### Validation
+
 - Verified the junction skip fix against `8d1feae`: on Linux Python 3.12.3 the original check reached the mocked symlink denial and failed; after the guard it skips with `Requires Windows junction semantics`.
   The Windows test suite on Linux now passes all 75 checks with 12 platform skips using pypdf 6.19.0.
   Actual Windows Python 3.11.7 executes and passes the guarded junction check and both notification CLI checks (3 checks, no skips).
@@ -67,16 +90,26 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
   Its full 75-check run did not pass (3 failures, 8 errors), with missing tkinter/tzdata and PowerShell command/output issues; this interpreter is not a complete native development environment.
   Real TeX builds and packaged/installed application checks were not run.
 
+## 2026-09-26 &mdash; Release source notice
+
+Changes: [e5e0146](https://github.com/lee-lab-skku/wr-ppp/commit/e5e0146).
+
 ### Changed
 
 - Maintain release source-access directions in `RELEASE-NOTICE.md`, appended once after the selected changelog sections instead of repeated in each release entry.
   The installed `TeX-NOTICE.txt` remains the detailed source-reference document.
-- Read execution history through the shared `admin_records` parser, using named fields and validating all records before opening the final PDF.
-  Preserve the v1 TSV format, optional cumulative history, and untrusted-history review behavior; include parsing diagnostics in the history issue.
+
+### Validation
+
+- Release-notice extraction checks on 2026-09-26 used the working tree based on `b476cce` in WSL and native Windows Python 3.13.7; all 23 release tests passed on each platform.
+  A preview using the repository changelog retained stable/RC/beta changes and included the Ghostscript notice once; no published release notes or tags were changed.
+
+## 2026-09-26 &mdash; Source-preserving editor saves
+
+Changes: [1514089](https://github.com/lee-lab-skku/wr-ppp/commit/1514089) and [1a797b6](https://github.com/lee-lab-skku/wr-ppp/commit/1a797b6).
 
 ### Fixed
 
-- Skip the mocked Windows junction fallback check on non-Windows hosts, matching the adjacent Windows link checks.
 - Preserve native figure identities, pair metadata, unsupported extra fields, and unchanged form text through the shared visual editor.
   Reject layouts the native form cannot represent instead of dropping or relocating content.
 - Serialize revision-aware browser saves and reject stale GUI/browser writes under shared destination locks.
@@ -84,12 +117,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 - Exercise browser behavior with isolated Chrome/Chromium/Edge profiles and make browser availability mandatory in the Windows release job.
 
 ### Validation
-
-- Release-notice extraction checks on 2026-09-26 used the working tree based on `b476cce` in WSL and native Windows Python 3.13.7; all 23 release tests passed on each platform.
-  A preview using the repository changelog retained stable/RC/beta changes and included the Ghostscript notice once; no published release notes or tags were changed.
-- Tested the uncommitted parser changes in WSL/Linux: the common suite passed 138 tests; the parser suite then passed all 6 tests after adding a source-filename compatibility case.
-- Ran `windows/tests/test_native.py` with Python 3.13 and the pinned Windows requirements: 62 tests passed, including malformed-history rejection before PDF access and native bundle-to-Slack compatibility; 2 Windows-only tests skipped, and the junction fallback test failed because this host is Linux.
-  Native Windows, PyInstaller packaging, real TeX compilation, and macOS execution were not tested.
 
 - Source-preservation implementation checks on 2026-09-26 used the uncommitted development tree based on `68479f8`, not a packaged release.
   The WSL common suite passed 156 tests; the 16 preservation checks also passed after the final conservative list-boundary refinement.
@@ -102,6 +129,21 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 - Docker XeLaTeX built the original, unchanged round trip, and title/cell-edited template as two-page A4 PDFs without unresolved-reference or duplicate-label warnings.
   The original and unchanged round trip had identical extracted text and rendered page images; both edited pages were visually inspected.
   Native TeX, installer packaging, installed-application checks, and macOS execution were not rerun for this change.
+
+## 2026-09-24 &mdash; Shared execution-record parser
+
+Changes: [2db5dab](https://github.com/lee-lab-skku/wr-ppp/commit/2db5dab).
+
+### Changed
+
+- Read execution history through the shared `admin_records` parser, using named fields and validating all records before opening the final PDF.
+  Preserve the v1 TSV format, optional cumulative history, and untrusted-history review behavior; include parsing diagnostics in the history issue.
+
+### Validation
+
+- Tested the uncommitted parser changes in WSL/Linux: the common suite passed 138 tests; the parser suite then passed all 6 tests after adding a source-filename compatibility case.
+- Ran `windows/tests/test_native.py` with Python 3.13 and the pinned Windows requirements: 62 tests passed, including malformed-history rejection before PDF access and native bundle-to-Slack compatibility; 2 Windows-only tests skipped, and the junction fallback test failed because this host is Linux.
+  Native Windows, PyInstaller packaging, real TeX compilation, and macOS execution were not tested.
 
 ## 2026-09-23 &mdash; Windows distribution notices and source references
 
