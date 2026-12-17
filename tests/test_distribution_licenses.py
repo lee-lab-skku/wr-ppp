@@ -211,11 +211,11 @@ class DistributionLicenseTests(unittest.TestCase):
 
     def test_ghostscript_source_references_are_bound_to_the_reviewed_package(self):
         self.tex_fixture()
-        record = ('\nname tlgs.windows\nrevision 80216\ncontainerchecksum '
+        record = ('\nname tlgs.windows\nrevision 81495\ncontainerchecksum '
                   + licenses.GHOSTSCRIPT_PACKAGE['containerchecksum'][0] + '\n')
         (self.tex / 'tlpkg/texlive.tlpdb').write_text(self.installed + record, encoding='utf-8')
         self.prepare()
-        for changed in (record.replace('80216', '80217'),
+        for changed in (record.replace('81495', '81496'),
                         record.replace(licenses.GHOSTSCRIPT_PACKAGE['containerchecksum'][0], 'a' * 128)):
             with self.subTest(record=changed):
                 (self.tex / 'tlpkg/texlive.tlpdb').write_text(self.installed + changed, encoding='utf-8')

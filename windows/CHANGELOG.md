@@ -9,6 +9,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ## Unreleased
 
+### Changed
+
+- Bind the TeX notice, the release-note fragment, and `GHOSTSCRIPT_PACKAGE` to Ghostscript 10.08.1 in `tlgs.windows` revision 81495, which fresh TinyTeX preparation installs since TeX Live published it on 2026-12-10.
+  The referenced original source and Windows patch were added to TeX Live in revisions 81495 and 81496.
+
+### Validation
+
+- [Test and release run 50138098727](https://github.com/lee-lab-skku/wr-ppp/actions/runs/50138098727) on `c63eb89` missed the TinyTeX cache and stopped at TeX preparation, because the fresh installation carried revision 81495 instead of the reviewed 80216.
+- Reviewed the new package on Linux: the `tlgs.windows` container from the current package database matched its recorded SHA512, and its `README.TEXLIVE` identifies Ghostscript 10.08.1.
+  The upstream source archive matched Artifex's published SHA512 and the TeX Live copy byte for byte, and the Windows patch applied to it at zero fuzz across 42 files.
+  The common suite passed, including the Ghostscript identity checks; Windows TeX preparation, packaging, and installer checks were not run locally.
+
 ## 2026-12-18 &mdash; Native administrator removal
 
 Changes: [ee82d25](https://github.com/lee-lab-skku/wr-ppp/commit/ee82d25), merged in [#6](https://github.com/lee-lab-skku/wr-ppp/pull/6).

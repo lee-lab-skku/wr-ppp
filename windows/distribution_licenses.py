@@ -23,10 +23,10 @@ TEX_NOTICES = 'tlpkg/wr-licenses'
 # Update both after checking the corresponding upstream source set; a new
 # package revision must not silently inherit the old version's source links.
 GHOSTSCRIPT_PACKAGE = {
-    'revision': ['80216'],
+    'revision': ['81495'],
     'containerchecksum': [
-        '287ae5e10caaf4dac4ab7e3c3ef36e1faf965473d3e1193be4039220e1dc4cb943'
-        '38b07776bd9bcafbcca78268c328464306614c36165f39673a7aada2eb69a9'],
+        '856426c8b30bdc67bc0607ba032df95741909354ec473b1373dac9302271951941'
+        'b60ec8edba7e6530f20ead2b49e822c9db4aeeda1516ed011ac4aeb73bfd5d'],
 }
 
 
