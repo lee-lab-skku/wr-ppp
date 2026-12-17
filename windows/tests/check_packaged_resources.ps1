@@ -11,4 +11,9 @@ foreach ($relative in @('LICENSE.txt', 'NOTICE.txt', 'report_editor/assets/edito
         throw "Packaged resource differs from the selected source: $relative"
     }
 }
+foreach ($relative in @('skills/admin-wr', 'scripts/notify-held', 'scripts/notify-issues')) {
+    if (Test-Path -LiteralPath (Join-Path $ResourceRoot $relative)) {
+        throw "Unexpected administrator resource: $relative"
+    }
+}
 Write-Host 'Editor template and project notices match the selected source: OK'

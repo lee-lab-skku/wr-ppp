@@ -24,16 +24,16 @@ Use script-relative resource paths, literal filesystem operations, explicit nati
 Use `Get-Command -CommandType Application -TotalCount 1` when selecting an executable from PATH; multiple application matches otherwise become an invalid space-joined filename when passed to a scalar parameter.
 Setup must be repeatable without prompts, preserve incompatible environments, and validate destinations before changing saved configuration or links.
 Preserve caller environment variables and restore any temporary working-directory or environment changes.
-Python owns the native GUI, LaTeX generation, PDF operations, and administrator rules; PowerShell must not duplicate those implementations.
+Python owns the native GUI, LaTeX generation, and individual report PDF operations.
+Keep administrator workflows in the Bash/Docker distribution so the native application needs no roster or notification configuration.
 The native backend uses temporary source copies and disables TeX shell escape, but does not provide container OS/network isolation.
 Stage existing local images referenced by `\ReportFigure` and `\ReportFigurePair`, but leave unavailable images to the shared style's placeholder rendering instead of rejecting the build.
 Preserve the staging exclusion for symbolic links and junctions; do not follow links to supply missing assets.
 Keep the source commands intact, including pairs with one available image, and retain normal TeX errors for raw `\includegraphics` references.
-Keep the shared report policy, plan/manifest formats, publication safety, and skill destination aliases consistent across platforms.
-Directory publication locks cover both PDF and history destinations and revalidate source fingerprints after acquisition; never automatically steal a NAS lock.
+Keep the shared report policy, individual PDF publication safety, and skill destination aliases consistent across platforms.
 The Git release updater remains specific to Bash; native Windows updates are manual.
 
-The native GUI remains responsible for its report form, builds, and administrator screens.
+The native GUI remains responsible for its report form and builds.
 Its visual-editor adapter in `wr/visual_editor.py` converts `.wr.json` values and persists native form output; it delegates HTTP serving and browser assets to the root `report_editor` package.
 Keep that package independent of Windows modules and preserve the existing native save callbacks when changing the adapter.
 Carry figure identities and additional form fields through both browser and GUI saves; do not derive existing IDs from image filenames.
@@ -51,7 +51,7 @@ The notice comparison verifies that the two files were preserved.
 Completeness of third-party notices and corresponding sources requires separate review.
 
 Collect runtime notices using the same interpreter as PyInstaller.
-Require that interpreter's base installation `LICENSE.txt`, preserve the installed pypdf/tzdata/PyInstaller license files, and retain the source attribution of runtime hooks actually selected by analysis.
+Require that interpreter's base installation `LICENSE.txt`, preserve the installed pypdf and PyInstaller license files, and retain the source attribution of runtime hooks actually selected by analysis.
 Record collected native-file hashes and resolved build-distribution versions without leaking host installation paths into the distribution.
 The generated runtime notice index lives under `_internal/licenses`; it supplements the existing package metadata rather than replacing upstream license files.
 
@@ -85,7 +85,7 @@ Use `-RealBuild`, `-Gui`, and `-Package` for opt-in native TeX, hidden GUI, and 
 .\windows\test.ps1 -Package
 ```
 
-Normal automated checks inspect and merge real PDF fixtures but substitute LaTeX execution.
+Normal automated checks inspect real PDF fixtures but substitute LaTeX execution.
 `windows/tests/real_build.py` exercises native PDF generation; `windows/tests/render_qa.py` supports visual inspection of the generated test material.
 These reports are explicit test fixtures, not research results.
 `self-test --output <absolute-path.json>` checks hidden GUI creation, packaged resources, and PDF library loading.
@@ -170,7 +170,7 @@ An exact cache hit skips `install-tex.ps1`; a miss uses the daily bootstrap, upd
 The cache key includes the Windows runner image label, architecture, installation script, shared PowerShell helper and notice collector hashes, and `TINYTEX_CACHE_REVISION` in the workflow.
 Do not add release tags or source commit IDs to this dependency key, or use partial restore keys that could mix incompatible TeX installations.
 Increment `TINYTEX_CACHE_REVISION` to refresh upstream TeX packages or replace an unusable cache; dependency changes must update `install-tex.ps1` so its hash invalidates the cache automatically.
-Every run validates actual native TeX and administrator builds, including cache hits; a new cache is saved only after those checks pass, before Inno Setup preparation and packaging.
+Every run validates actual native report builds, including cache hits; a new cache is saved only after those checks pass, before Inno Setup preparation and packaging.
 Installer packaging, portable tests, installation tests, and release artifact verification still run each time; no finished installer or previous test result is reused.
 GitHub scopes caches by ref and permits fallback to the default branch's cache; a `dev` cache is not directly shared with tag runs.
 To seed a shared cache, run this workflow manually on the default branch with the matching cache key inputs before subsequent branch or tag runs; the workflow and its build dependencies must already be present there.

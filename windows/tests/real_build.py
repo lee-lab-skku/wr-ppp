@@ -8,7 +8,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from wr import core, admin
+from wr import core
 
 
 def png(width, height, pixels):
@@ -56,7 +56,7 @@ Converted text and formula $a_1+b^2$.
     (source / 'report.wr.json').write_text(json.dumps(values, ensure_ascii=False, indent=2), encoding='utf-8')
     tex = source / 'main.tex'
     tex.write_text(core.form_source(values, allow_styles=True), encoding='utf-8')
-    config = dict(core.read_config(), pdf_output=str(qa / 'reports'), admin_output=str(qa / 'final'), admin_data=str(qa / 'data'))
+    config = dict(core.read_config(), pdf_output=str(qa / 'reports'))
     report = core.build_report(tex, config, date='2026-09-11', serial=17)
     assert report['pages'] <= 2
     assert '테스트 작성자' in report['text'], report['text']
@@ -65,18 +65,7 @@ Converted text and formula $a_1+b^2$.
     assert 'Item' in report['text'] and '9.1 ms' in report['text']
     assert 'Weekly Report #17' in report['text'] and '1 / 1' in report['text']
     assert 'a' in report['text'] and 'b' in report['text']
-    manager = {'schema': 1, 'storage_root': str(qa / 'reports'), 'timezone': 'Asia/Seoul', 'members': [
-        {'id': 'a', 'display_name': '테스트 작성자', 'order': 1, 'required': True, 'search_roots': ['.']},
-        {'id': 'b', 'display_name': '미제출 예시', 'order': 2, 'required': True, 'search_roots': ['.']}]}
-    plan = admin.make_plan(manager, {'a': report['pdf']}, config, '2026-09-04')
-    previous = admin.build_bundle(plan, manager['storage_root'], config, '2026-09-04', output=qa / 'review-previous', draft=True)
-    final = admin.build_bundle(plan, manager['storage_root'], config, '2026-09-04', approved=True, review=previous['review'])
-    plan = admin.make_plan(manager, {'a': report['pdf']}, config, '2026-09-11')
-    current = admin.build_bundle(plan, manager['storage_root'], config, '2026-09-11', output=qa / 'review-current', draft=True)
-    info = core.inspect_pdf(current['pdf'])
-    assert info['pages'] == report['pages'] + 1
-    assert '2026-09-W1' in info['text'] and '2026-09-W2' in info['text']
-    results = {'report': {'pdf': report['pdf'], 'pages': report['pages']}, 'previous_final': final, 'current_draft': current}
+    results = {'report': {'pdf': report['pdf'], 'pages': report['pages']}}
     core.atomic_write(qa / 'results.json', json.dumps(results, ensure_ascii=False, indent=2))
     print(json.dumps(results, ensure_ascii=False, indent=2))
 

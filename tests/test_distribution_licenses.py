@@ -47,7 +47,7 @@ class DistributionLicenseTests(unittest.TestCase):
         python.mkdir()
         (python / 'LICENSE.txt').write_bytes(b'Combined Python and incorporated-software terms\r\n')
         distributions = {name: Distribution(self.root / 'packages', name)
-                         for name in ('pypdf', 'tzdata', 'pyinstaller')}
+                         for name in ('pypdf', 'pyinstaller')}
         hook = self.root / 'pyi_rth__tkinter.py'
         hook.write_bytes(b'# Copyright: example\n# Apache-2.0\npass\n')
         staging = self.root / 'staging'

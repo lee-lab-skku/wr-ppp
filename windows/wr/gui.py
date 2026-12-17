@@ -10,17 +10,14 @@ from pathlib import Path
 import queue
 import shutil
 import subprocess
-import tempfile
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import uuid
-from zoneinfo import ZoneInfo
 
-from . import admin, core, visual_editor
+from . import core, visual_editor
 from report_editor import TEMPLATE
 from report_editor.persistence import ConflictError, fingerprint, file_lock
-from .cli import notifications
 
 
 class App(ttk.Frame):
@@ -35,7 +32,6 @@ class App(ttk.Frame):
         self.form_baseline = {}
         self.form_fingerprint = None
         self.form_tex_fingerprint = None
-        self.draft = None
         self.figures = []
         self.tables = []
         self.pending_figures = {}
@@ -43,8 +39,6 @@ class App(ttk.Frame):
         self.visual_updates = queue.Queue()
         self.visual_servers = []
         self.busy = False
-        self.manager = None
-        self.selections = {}
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.title('Weekly Report · 주간 연구 보고서')
         root.geometry('1120x850')
@@ -53,14 +47,13 @@ class App(ttk.Frame):
         if 'vista' in style.theme_names():
             style.theme_use('vista')
         ttk.Label(self, text='주간 연구 보고서', font=('Malgun Gothic', 20, 'bold')).pack(anchor='w')
-        ttk.Label(self, text='작성 → 미리보기 → PDF 저장     |     관리자: 선택 → 초안 검토 → 확정').pack(anchor='w', pady=(3, 12))
+        ttk.Label(self, text='작성 → 미리보기 → PDF 저장').pack(anchor='w', pady=(3, 12))
         tabs = ttk.Notebook(self)
         tabs.pack(fill='both', expand=True)
-        self.write_tab, self.admin_tab, self.settings_tab = (ttk.Frame(tabs, padding=12) for _ in range(3))
-        for frame, title in ((self.write_tab, '보고서 작성'), (self.admin_tab, '관리자 취합'), (self.settings_tab, '설정')):
+        self.write_tab, self.settings_tab = (ttk.Frame(tabs, padding=12) for _ in range(2))
+        for frame, title in ((self.write_tab, '보고서 작성'), (self.settings_tab, '설정')):
             tabs.add(frame, text=title)
         self.build_writer()
-        self.build_admin()
         self.build_settings()
         self.status = tk.StringVar(value='설정에서 PDF 출력 폴더와 LaTeX 도구를 확인하세요.')
         ttk.Label(self, textvariable=self.status, wraplength=1000).pack(fill='x', pady=(10, 0))
@@ -407,8 +400,7 @@ class App(ttk.Frame):
 
     def build_settings(self):
         self.settings = {}
-        for key, label in [('pdf_output', '개인 PDF 출력'), ('tex_bin', 'LaTeX bin 폴더'),
-                           ('admin_output', '최종 합본 출력'), ('admin_data', '관리자 데이터')]:
+        for key, label in [('pdf_output', '개인 PDF 출력'), ('tex_bin', 'LaTeX bin 폴더')]:
             self.settings[key] = self.entry(self.settings_tab, label, self.config.get(key, ''))
             chooser = ttk.Frame(self.settings_tab)
             chooser.pack(fill='x')
@@ -427,7 +419,6 @@ class App(ttk.Frame):
         bar.pack(fill='x', pady=15)
         self.button(bar, '설정 저장', self.save_settings)
         self.button(bar, '실행 환경 검사', lambda: self.task(lambda: core.preflight(self.config), lambda r: messagebox.showinfo('실행 환경', json.dumps(r, ensure_ascii=False, indent=2))))
-        self.button(bar, 'Slack 연결 설정', self.configure_slack)
         more = ttk.Frame(self.settings_tab)
         more.pack(fill='x')
         self.button(more, 'LaTeX 도구 준비', self.install_tex)
@@ -459,12 +450,10 @@ class App(ttk.Frame):
         services = {name: tk.BooleanVar(value=name == 'agents') for name in SERVICES}
         for name, variable in services.items():
             ttk.Checkbutton(window, text=name, variable=variable).pack(anchor='w', padx=20, pady=5)
-        administrator = tk.BooleanVar(value=True)
         replace = tk.BooleanVar()
-        ttk.Checkbutton(window, text='관리자 스킬 포함', variable=administrator).pack(anchor='w', padx=20)
         ttk.Checkbutton(window, text='충돌한 파일/링크는 백업 후 교체 (디렉터리 제외)', variable=replace).pack(anchor='w', padx=20)
         def register():
-            result = install([name for name, value in services.items() if value.get()], administrator.get(), replace.get())
+            result = install([name for name, value in services.items() if value.get()], replace=replace.get())
             messagebox.showinfo('등록 완료', json.dumps(result, ensure_ascii=False, indent=2))
             window.destroy()
         ttk.Button(window, text='등록', command=lambda: self.guarded(register)).pack(pady=15)
@@ -475,219 +464,12 @@ class App(ttk.Frame):
             self.settings[key].set(value)
 
     def save_settings(self):
-        config = {k: v.get().strip() for k, v in self.settings.items()}
+        config = self.config.copy()
+        config.update({k: v.get().strip() for k, v in self.settings.items()})
         config['allow_user_styles'] = self.allow_user_styles.get()
         core.save_config(config)
         self.config = core.validate_config(config)
-        self.draft = None
         self.status.set('설정을 저장했습니다.')
-
-    def configure_slack(self):
-        value = simpledialog.askstring('Slack 연결', 'Incoming Webhook URL (설정만 저장하며 발송하지 않습니다):', show='*')
-        if value:
-            notifications().validate_webhook(value)
-            core.atomic_write(admin.paths(self.config)[1].parent / 'slack-webhook.url', value + '\n')
-            self.status.set('Slack 연결을 저장했습니다. 메시지는 보내지 않았습니다.')
-
-    def build_admin(self):
-        bar = ttk.Frame(self.admin_tab)
-        bar.pack(fill='x')
-        for label, action in [('구성원 설정', self.edit_manager), ('보고서 검색', self.search_reports),
-                              ('PDF 확인', self.inspect_selected), ('초안 생성', self.create_draft),
-                              ('검토 후 확정', self.promote), ('보류 / Slack', self.hold)]:
-            self.button(bar, label, action)
-        self.admin_date = self.entry(self.admin_tab, '취합 날짜', dt.date.today().isoformat())
-        self.roster = ttk.Treeview(self.admin_tab, columns=('name', 'required', 'file'), show='headings', height=12)
-        for key, text in [('name', '구성원'), ('required', '필수 제출'), ('file', '선택 PDF (더블클릭하여 선택)')]:
-            self.roster.heading(key, text=text)
-        self.roster.column('name', width=130)
-        self.roster.column('required', width=80)
-        self.roster.column('file', width=620)
-        self.roster.pack(fill='both', expand=True, pady=10)
-        self.roster.bind('<Double-1>', lambda e: self.guarded(self.choose_candidate))
-        self.admin_log = tk.Text(self.admin_tab, height=9, wrap='word', font=('Malgun Gothic', 10))
-        self.admin_log.pack(fill='both', expand=True)
-        ttk.Label(self.admin_tab, text='보고서의 작성자·기간·최종 버전을 확인하고 선택하세요. 수정 시각만으로 자동 선택하지 않습니다.').pack(anchor='w', pady=5)
-
-    def edit_manager(self):
-        try:
-            manager = admin.load_manager(self.config)
-        except FileNotFoundError:
-            manager = {'schema': 1, 'storage_root': '', 'timezone': 'Asia/Seoul', 'members': []}
-        window = tk.Toplevel(self.root)
-        window.title('구성원 설정')
-        window.geometry('920x650')
-        rootvar = self.entry(window, '보고서 저장소', manager['storage_root'])
-        def choose():
-            path = filedialog.askdirectory(parent=window)
-            if path:
-                rootvar.set(path)
-        ttk.Button(window, text='저장소 선택', command=choose).pack()
-        zonevar = self.entry(window, '시간대', manager['timezone'])
-        members = {m['id']: dict(m) for m in manager['members']}
-        listing = ttk.Treeview(window, columns=('name', 'order', 'required', 'folders'), show='headings', height=8)
-        for key, label in [('name', '이름'), ('order', '표시 순서'), ('required', '필수 제출'), ('folders', '검색 폴더')]:
-            listing.heading(key, text=label)
-        listing.pack(fill='both', expand=True, padx=10, pady=10)
-        namevar = self.entry(window, '구성원 이름')
-        ordervar = self.entry(window, '표시 순서', str(max((m['order'] for m in members.values()), default=0) + 1))
-        requiredvar = tk.BooleanVar(value=True)
-        ttk.Checkbutton(window, text='매주 제출이 필요한 구성원', variable=requiredvar).pack(anchor='w', padx=20)
-        ttk.Label(window, text='검색 폴더 (저장소 내부 상대 경로, 한 줄에 하나)').pack(anchor='w', padx=20)
-        folders = tk.Text(window, height=3)
-        folders.pack(fill='x', padx=20)
-        selected = [None]
-        def refresh():
-            listing.delete(*listing.get_children())
-            for m in sorted(members.values(), key=lambda x: x['order']):
-                listing.insert('', 'end', iid=m['id'], values=(m['display_name'], m['order'], '필수' if m['required'] else '선택', ', '.join(m['search_roots'])))
-        def load_member(event=None):
-            if not listing.selection():
-                return
-            selected[0] = listing.selection()[0]
-            member = members[selected[0]]
-            namevar.set(member['display_name'])
-            ordervar.set(str(member['order']))
-            requiredvar.set(member['required'])
-            folders.delete('1.0', 'end')
-            folders.insert('1.0', '\n'.join(member['search_roots']))
-        listing.bind('<<TreeviewSelect>>', load_member)
-        def clear():
-            selected[0] = None
-            listing.selection_remove(*listing.selection())
-            namevar.set('')
-            ordervar.set(str(max((m['order'] for m in members.values()), default=0) + 1))
-            requiredvar.set(True)
-            folders.delete('1.0', 'end')
-        def browse_folder():
-            if not rootvar.get():
-                raise ValueError('먼저 보고서 저장소를 선택하세요.')
-            value = filedialog.askdirectory(parent=window, initialdir=rootvar.get())
-            if value:
-                relative = Path(value).resolve().relative_to(Path(rootvar.get()).resolve())
-                folders.insert('end', str(relative) + '\n')
-        def update_member():
-            mid = selected[0] or 'member-' + uuid.uuid4().hex[:10]
-            updated = {'id': mid, 'display_name': namevar.get().strip(), 'order': int(ordervar.get()),
-                       'required': requiredvar.get(), 'search_roots': folders.get('1.0', 'end-1c').splitlines()}
-            proposed = dict(members)
-            proposed[mid] = updated
-            admin.validate_manager({'schema': 1, 'storage_root': rootvar.get(), 'timezone': zonevar.get(), 'members': list(proposed.values())}, self.config)
-            members[mid] = updated
-            refresh()
-            clear()
-        def remove_member():
-            if selected[0] and messagebox.askyesno('구성원 삭제', '이 구성원을 현재 명단에서 제외할까요? 기존 PDF와 이력은 삭제하지 않습니다.', parent=window):
-                members.pop(selected[0])
-                refresh()
-                clear()
-        actions = ttk.Frame(window)
-        actions.pack(fill='x', padx=20)
-        for label, action in [('검색 폴더 선택', browse_folder), ('구성원 추가 / 반영', update_member), ('새 구성원', clear), ('선택 구성원 제외', remove_member)]:
-            self.button(actions, label, action)
-        refresh()
-        def save():
-            admin.save_manager({'schema': 1, 'storage_root': rootvar.get(), 'timezone': zonevar.get(), 'members': list(members.values())}, self.config)
-            self.draft = None
-            window.destroy()
-        ttk.Button(window, text='저장', command=lambda: self.guarded(save)).pack(pady=10)
-
-    def search_reports(self):
-        self.manager = admin.load_manager(self.config)
-        self.admin_date.set(dt.datetime.now(ZoneInfo(self.manager['timezone'])).date().isoformat())
-        def done(candidates):
-            self.candidates = candidates
-            self.selections = {}
-            self.draft = None
-            self.roster.delete(*self.roster.get_children())
-            for m in sorted(self.manager['members'], key=lambda m: m['order']):
-                self.roster.insert('', 'end', iid=m['id'], values=(m['display_name'], '필수' if m['required'] else '선택', f'미선택 · 후보 {len(candidates[m["id"]])}개'))
-            self.admin_log.delete('1.0', 'end')
-            self.admin_log.insert('1.0', '구성원을 더블클릭하여 후보를 선택하세요. PDF 확인 버튼으로 내용과 페이지 수를 검사할 수 있습니다.')
-        self.task(lambda: admin.discover(self.manager), done)
-
-    def choose_candidate(self):
-        if not self.roster.selection():
-            return
-        mid = self.roster.selection()[0]
-        window = tk.Toplevel(self.root)
-        window.title('보고서 선택')
-        listing = tk.Listbox(window, width=120, height=16)
-        listing.pack(fill='both', expand=True)
-        listing.insert('end', '(미선택 / 누락)')
-        for file in self.candidates[mid]:
-            listing.insert('end', str(file))
-        def choose():
-            if not listing.curselection():
-                return
-            index = listing.curselection()[0]
-            self.selections[mid] = str(self.candidates[mid][index-1]) if index else None
-            values = list(self.roster.item(mid, 'values'))
-            values[2] = self.selections[mid] or '미선택'
-            self.roster.item(mid, values=values)
-            self.draft = None
-            window.destroy()
-        ttk.Button(window, text='선택', command=choose).pack(pady=5)
-
-    def inspect_selected(self):
-        if not self.roster.selection():
-            return
-        file = self.selections.get(self.roster.selection()[0])
-        if not file:
-            raise ValueError('먼저 PDF를 선택하세요.')
-        def done(info):
-            self.admin_log.delete('1.0', 'end')
-            self.admin_log.insert('1.0', f'{info["pages"]}페이지 · SHA256 {info["sha256"]}\n\n' + info['text'])
-            os.startfile(file)
-        self.task(lambda: core.probe(self.manager['storage_root'], file), done)
-
-    def create_draft(self):
-        if not self.manager:
-            raise ValueError('구성원을 설정하고 보고서를 검색하세요.')
-        date, selections, config = self.admin_date.get(), self.selections.copy(), self.config.copy()
-        manager = self.manager
-        core.metadata(date)
-        def work():
-            plan = admin.make_plan(manager, selections, config, date)
-            result = admin.build_bundle(plan, manager['storage_root'], config, date, draft=True)
-            return result, plan, date, selections, config
-        def done(value):
-            self.draft = value
-            result = value[0]
-            self.admin_log.delete('1.0', 'end')
-            self.admin_log.insert('1.0', result['pdf'] + '\n\n' + '\n'.join(' · '.join(r[1:]) for r in result['issues']))
-            os.startfile(result['pdf'])
-        self.task(work, done)
-
-    def promote(self):
-        if not self.draft:
-            raise ValueError('먼저 초안을 생성하고 검토하세요.')
-        result, plan, date, selections, config = self.draft
-        if date != self.admin_date.get() or selections != self.selections or config != self.config:
-            raise ValueError('날짜·선택·설정이 바뀌었습니다. 초안을 다시 생성하세요.')
-        details = '\n'.join(' · '.join(r[1:]) for r in result['issues']) or '기록된 문제 없음'
-        if not messagebox.askyesno('합본 최종 확정', details + '\n\n초안 PDF와 선택 보고서를 검토했으며 이 내용으로 최종 저장할까요?'):
-            return
-        def done(value):
-            self.draft = None
-            self.status.set('최종 합본 저장: ' + value['pdf'])
-            os.startfile(value['pdf'])
-        self.task(lambda: admin.build_bundle(plan, self.manager['storage_root'], config, date,
-                                            approved=True, review=result['review']), done)
-
-    def hold(self):
-        if not self.draft:
-            raise ValueError('먼저 초안을 생성하세요.')
-        result = self.draft[0]
-        if self.draft[2] != self.admin_date.get() or self.draft[3] != self.selections or self.draft[4] != self.config:
-            raise ValueError('날짜·선택·설정이 바뀌었습니다. 초안을 다시 생성하세요.')
-        module = notifications()
-        payload, fingerprint = module.notice(Path(result['manifest']))
-        preview = payload['blocks'][0]['text']['text']
-        if not messagebox.askyesno('취합 보류 및 Slack 발송', preview + '\n\n취합을 보류하고 설정된 Slack 채널에 이 알림을 보낼까요?'):
-            return
-        self.task(lambda: module.send(admin.paths(self.config)[1].parent, payload, fingerprint),
-                  lambda _: self.status.set('보류 알림 처리를 완료했습니다. 합본은 확정하지 않았습니다.'))
 
 
 def run():

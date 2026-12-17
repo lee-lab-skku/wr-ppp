@@ -5,10 +5,7 @@ The [format reference](formats.md) defines plan and execution fields; a record's
 
 ## Resolve Configuration and History Paths
 
-On native Windows, use the resolved launcher's `admin-paths` subcommand and Windows absolute paths, as described in the [skill entry point](../../SKILL.md#locate-configuration).
-Do not invoke `scripts/admin-paths` or read `.local-config` directly on Windows.
-
-On Linux/macOS, run `scripts/admin-paths` from this skill directory to resolve metadata locations from `.local-config`.
+Run `scripts/admin-paths` from this skill directory to resolve metadata locations from `.local-config`.
 Its successful TSV output contains `manager-manifest<TAB>path`, `history-output<TAB>directory`, and zero or more `history<TAB>week<TAB>path` records.
 Require the command to succeed before using its output, then read the returned manifest and history paths.
 The helper resolves locations only, so [verify the record and PDF](#verify-the-record-and-pdf) before trusting history.
@@ -52,7 +49,7 @@ Prepare the cover's history from verified weekly records in this order:
 
 Final PDFs are written to the configured administrator output.
 Final execution TSVs are written to `<ADMIN_DATA_DIR>/manifests/<week>.manifest.tsv` when configured, otherwise `<repository>/.admin-wr/manifests/<week>.manifest.tsv`.
-The builder uses the platform's `admin-paths` result for this destination; read fallback never redirects writes to local storage.
+The builder uses the `scripts/admin-paths` result for this destination; read fallback never redirects writes to local storage.
 A write failure at the configured destination is an error, not permission to write elsewhere.
 
 New builds do not move/delete prior manifests.

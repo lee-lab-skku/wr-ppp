@@ -10,9 +10,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from wr import core, admin, skills, visual_editor
-from wr.cli import notifications
-from pypdf import PdfReader, PdfWriter
+from wr import core, skills, visual_editor
+from pypdf import PdfWriter
 
 
 def pdf(pages=1, width=595, height=842):
@@ -31,13 +30,9 @@ class NativeTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         self.storage = self.root / '보고서 원본'
         self.storage.mkdir()
-        self.config = {'pdf_output': str(self.root / 'output'), 'admin_output': str(self.root / 'bundles'),
-                       'admin_data': str(self.root / 'data')}
+        self.config = {'pdf_output': str(self.root / 'output')}
         self.source = self.storage / '보고서.pdf'
         self.source.write_bytes(pdf())
-        self.rows = [['schema', 'admin-wr-plan/v1'],
-                     ['entry', '1', 'a', '구성원 가', 'required', 'included', str(self.source), 'user-selected'],
-                     ['candidate', 'a', 'selected', str(self.source), 'user-selected']]
 
     def compile(self, *args, **kwargs):
         return pdf()
@@ -225,16 +220,11 @@ class NativeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             core.form_source({'figures': [{'file': 'figures/x.png', 'id': 'x', 'caption': '', 'position': 'inside'}]})
 
-    def test_probe_actual_pdf(self):
-        info = core.probe(self.storage, self.source)
+    def test_inspect_actual_pdf(self):
+        import hashlib
+        info = core.inspect_pdf(self.source)
         self.assertEqual(info['pages'], 1)
-        self.assertEqual(info['sha256'], core.sha256(self.source))
-
-    def test_probe_rejects_outside_root(self):
-        outside = self.root / 'outside.pdf'
-        outside.write_bytes(pdf())
-        with self.assertRaises(ValueError):
-            core.probe(self.storage, outside)
+        self.assertEqual(info['sha256'], hashlib.sha256(self.source.read_bytes()).hexdigest())
 
     def test_encrypted_pdf_rejected(self):
         writer = PdfWriter()
@@ -242,7 +232,7 @@ class NativeTests(unittest.TestCase):
         writer.encrypt('secret')
         writer.write(self.source)
         with self.assertRaises(ValueError):
-            core.probe(self.storage, self.source)
+            core.inspect_pdf(self.source)
 
     def test_failed_report_preserves_both_outputs(self):
         tex = self.storage / 'main.tex'
@@ -357,51 +347,6 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(observed['files'], ['figures/present.png', 'wr-input.tex'])
         self.assertEqual(tex.read_text(encoding='utf-8'), source)
 
-    def test_duplicate_selection_rejected(self):
-        self.rows.append(['entry', '2', 'b', 'B', 'required', 'included', str(self.source), 'selected'])
-        with self.assertRaises(ValueError):
-            admin.validate_plan(self.rows, self.storage, '2026-09-04')
-
-    def test_missing_requires_issue(self):
-        rows = [['schema', 'admin-wr-plan/v1'], ['entry', '1', 'a', 'A', 'required', 'missing', '-', 'missing-report']]
-        with self.assertRaises(ValueError):
-            admin.validate_plan(rows, self.storage, '2026-09-04')
-
-    def test_future_history_rejected(self):
-        self.rows.append(['history', '2026-09-W2', 'a', 'included', 'test'])
-        with self.assertRaises(ValueError):
-            admin.validate_plan(self.rows, self.storage, '2026-09-04')
-
-    def test_draft_and_promotion_preserve_pages(self):
-        self.source.write_bytes(pdf(2, 320, 480))
-        original = self.source.read_bytes()
-        with patch.object(admin, 'compile_tex', self.compile):
-            result = admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04', output=self.root / 'review', draft=True)
-            self.assertFalse(Path(self.config['admin_output']).exists())
-            final = admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04', approved=True, review=result['review'])
-        reader = PdfReader(final['pdf'])
-        self.assertEqual(len(reader.pages), 3)
-        self.assertEqual(float(reader.pages[1].mediabox.width), 320)
-        self.assertEqual(self.source.read_bytes(), original)
-        manifest = core.read_tsv(final['manifest'])
-        entry = next(r for r in manifest if r[0] == 'entry')
-        self.assertEqual(entry[9:12], ['2', '2', '3'])
-
-    def test_changed_source_invalidates_approval(self):
-        with patch.object(admin, 'compile_tex', self.compile):
-            draft = admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04', output=self.root / 'review', draft=True)
-            self.source.write_bytes(pdf(2))
-            with self.assertRaises(ValueError):
-                admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04', approved=True, review=draft['review'])
-
-    def test_changed_mtime_invalidates_approval(self):
-        with patch.object(admin, 'compile_tex', self.compile):
-            draft = admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04', output=self.root / 'review', draft=True)
-            stat = self.source.stat()
-            os.utime(self.source, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1000000000))
-            with self.assertRaises(ValueError):
-                admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04', approved=True, review=draft['review'])
-
     def test_skill_alias_destinations_are_deduplicated(self):
         with patch.object(Path, 'symlink_to') as link:
             result = skills.install(['agents', 'codex', 'gemini', 'copilot', 'antigravity'], home=self.root)
@@ -417,10 +362,10 @@ class NativeTests(unittest.TestCase):
         spec.loader.exec_module(module)
         messages = []
         with patch.object(module, 'install') as register:
-            register.return_value = {'installed': ['one', 'two'], 'backups': []}
+            register.return_value = {'installed': ['one'], 'backups': []}
             result = module.main(read=lambda _: '2', write=messages.append, home=self.root)
         self.assertEqual(result, 0)
-        register.assert_called_once_with(['claude'], administrator=True, home=self.root)
+        register.assert_called_once_with(['claude'], home=self.root)
         self.assertTrue(any('Claude' in message for message in messages))
 
     @unittest.skipUnless(os.name == 'nt', 'Requires Windows junction semantics')
@@ -441,9 +386,8 @@ class NativeTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'nt', 'Requires Windows link semantics')
     def test_skill_real_windows_links_resolve_to_canonical_sources(self):
-        result = skills.install(['agents', 'claude'], administrator=True, home=self.root)
-        expected = [self.root / service / 'skills' / name
-                    for service in ('.agents', '.claude') for name in ('wr-wr', 'admin-wr')]
+        result = skills.install(['agents', 'claude'], home=self.root)
+        expected = [self.root / service / 'skills/wr-wr' for service in ('.agents', '.claude')]
         self.assertEqual(result['installed'], [str(path) for path in expected])
         try:
             for path in expected:
@@ -473,7 +417,7 @@ class NativeTests(unittest.TestCase):
         blocked = self.root / 'blocked'
         blocked.write_text('file', encoding='utf-8')
         with patch.dict(os.environ, WR_CONFIG=str(config_file)), self.assertRaises(ValueError):
-            core.save_config(dict(self.config, admin_data=str(blocked / 'child')))
+            core.save_config(dict(self.config, tex_bin=str(blocked / 'child')))
         self.assertEqual(config_file.read_text(), '{"old": true}')
         self.assertFalse(Path(self.config['pdf_output']).exists())
 
@@ -509,48 +453,6 @@ class NativeTests(unittest.TestCase):
         with patch.object(core, 'compile_tex', self.compile):
             self.assertEqual(core.build_report(tex, self.config)['serial'], 2)
 
-    def test_tsv_preserves_literal_quotes(self):
-        source = self.root / 'quoted.tsv'
-        rows = [['name', '"quoted"'], ['name', 'literal "quote']]
-        source.write_text(core.tsv(rows), encoding='utf-8')
-        self.assertEqual(core.read_tsv(source), rows)
-
-    def test_publication_locks_shared_paths_and_cleanup(self):
-        first, shared = self.root / 'a.pdf', self.root / 'record.tsv'
-        with core.publication_locks(first, shared):
-            with self.assertRaisesRegex(ValueError, 'locked'):
-                with core.publication_locks(self.root / 'b.pdf', shared, timeout=0):
-                    self.fail('Shared history lock was ignored')
-            self.assertTrue((self.root / '.a.pdf.publish.lock/owner').is_file())
-            self.assertFalse((self.root / '.b.pdf.publish.lock').exists())
-        self.assertFalse(list(self.root.glob('*.publish.lock')))
-
-    def test_source_change_after_lock_wait_prevents_publication(self):
-        from contextlib import contextmanager
-        @contextmanager
-        def waited(*targets):
-            self.source.write_bytes(pdf(2))
-            yield
-        with patch.object(admin, 'compile_tex', self.compile), patch.object(admin, 'publication_locks', waited):
-            with self.assertRaisesRegex(ValueError, '발행 대기'):
-                admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-        self.assertFalse((Path(self.config['admin_output']) / '2026-09-W1.pdf').exists())
-
-    def test_interrupted_pair_is_detected_on_history_read(self):
-        with patch.object(admin, 'compile_tex', self.compile):
-            result = admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-            self.source.write_bytes(pdf(2))
-            real_replace = os.replace
-            def fail_record(source, destination):
-                if Path(destination) == Path(result['manifest']):
-                    raise OSError('Interrupted record replacement')
-                return real_replace(source, destination)
-            with patch.object(os, 'replace', side_effect=fail_record), self.assertRaises(OSError):
-                admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-        history, issues = admin.history_rows(self.config, [{'id': 'a'}], '2026-09-11')
-        self.assertEqual(history[0][3], 'unknown')
-        self.assertTrue(issues)
-
     def test_invalid_pdf_preserves_report(self):
         tex = self.storage / 'main.tex'
         tex.write_text('test')
@@ -580,120 +482,26 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(existing.read_text(), 'existing')
         self.assertFalse(existing.with_name('wr-wr.backup').exists())
 
-    def test_draft_cannot_use_final_directory(self):
-        with self.assertRaises(ValueError):
-            admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04', output=Path(self.config['admin_output']) / 'draft', draft=True)
-
-    def test_unknown_history_forces_review(self):
-        self.rows.append(['history', '2026-08-W4', 'a', 'unknown', 'not available'])
-        with self.assertRaises(ValueError):
-            admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-
-    def test_overlength_forces_review(self):
-        self.source.write_bytes(pdf(3))
-        with self.assertRaises(ValueError):
-            admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-
-    def test_cover_overflow_does_not_replace_final(self):
-        destination = Path(self.config['admin_output']) / '2026-09-W1.pdf'
-        destination.parent.mkdir()
-        destination.write_bytes(b'old')
-        with patch.object(admin, 'compile_tex', return_value=pdf(2)), self.assertRaises(ValueError):
-            admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-        self.assertEqual(destination.read_bytes(), b'old')
-
-    def test_manifest_destination_conflict_preserves_pdf(self):
-        destination = Path(self.config['admin_output']) / '2026-09-W1.pdf'
-        destination.parent.mkdir()
-        destination.write_bytes(b'old')
-        record = Path(self.config['admin_data']) / 'manifests/2026-09-W1.manifest.tsv'
-        record.mkdir(parents=True)
-        with patch.object(admin, 'compile_tex', self.compile), self.assertRaises(ValueError):
-            admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-        self.assertEqual(destination.read_bytes(), b'old')
-
-    def test_history_write_failure_does_not_fall_back(self):
-        Path(self.config['admin_data']).write_text('not a directory')
-        with patch.object(admin, 'compile_tex', self.compile), self.assertRaises(OSError):
-            admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-        self.assertFalse((Path(self.config['admin_output']) / '2026-09-W1.pdf').exists())
-
-    def test_verified_history_and_tampered_history(self):
-        with patch.object(admin, 'compile_tex', self.compile):
-            result = admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-        members = [{'id': 'a'}]
-        history, issues = admin.history_rows(self.config, members, '2026-09-18')
-        self.assertEqual(history[0][3], 'included')
-        self.assertEqual(history[1][3], 'unknown')
-        self.assertFalse(issues)
-        Path(result['pdf']).write_bytes(pdf(3))
-        history, issues = admin.history_rows(self.config, members, '2026-09-18')
-        self.assertEqual(history[0][3], 'unknown')
-        self.assertTrue(issues)
-
-    def test_malformed_history_is_rejected_before_pdf_access(self):
-        with patch.object(admin, 'compile_tex', self.compile):
-            result = admin.build_bundle(self.rows, self.storage, self.config, '2026-09-04')
-        manifest = Path(result['manifest'])
-        rows = core.read_tsv(manifest)
-        next(row for row in rows if row[0] == 'entry')[9] = 'not-a-page-count'
-        manifest.write_text(core.tsv(rows), encoding='utf-8')
-        with patch.object(admin, 'sha256', side_effect=AssertionError('PDF accessed before validation')):
-            history, issues = admin.history_rows(self.config, [{'id': 'a'}], '2026-09-11')
-        self.assertEqual(history[0][3], 'unknown')
-        self.assertIn('page_count', issues[0][4])
-
-    def test_manager_round_trip_and_no_auto_selection(self):
-        manager = {'schema': 1, 'storage_root': str(self.storage), 'timezone': 'Asia/Seoul',
-                   'members': [{'id': 'a', 'display_name': '가', 'order': 1, 'required': True, 'search_roots': ['.']}]}
-        admin.save_manager(manager, self.config)
-        self.assertEqual(admin.load_manager(self.config), manager)
-        self.assertEqual(admin.discover(manager)['a'], [self.source])
-        plan = admin.make_plan(manager, {}, self.config, '2026-09-04')
-        self.assertEqual(next(r for r in plan if r[0] == 'entry')[5], 'missing')
-        self.assertTrue(any(r[0] == 'issue' and r[2] == 'first-run' for r in plan))
-
-    def test_slack_preview_and_dedup_no_network(self):
-        module = notifications()
-        rows = [['schema', 'admin-wr-plan/v1'], ['entry', '1', 'a', '가', 'required', 'missing', '-', 'missing-report'],
-                ['issue', 'error', 'missing-report', 'a', 'Missing']]
-        with patch.object(admin, 'compile_tex', self.compile):
-            result = admin.build_bundle(rows, self.storage, self.config, '2026-09-04', output=self.root / 'review', draft=True)
-        payload, fingerprint = module.notice(Path(result['manifest']))
-        directory = self.root / 'slack'
-        directory.mkdir()
-        (directory / 'slack-webhook.url').write_text('https://hooks.slack.com/services/test/test/test')
-        with patch.object(module, 'post') as transport:
-            module.send(directory, payload, fingerprint)
-            module.send(directory, payload, fingerprint)
-            self.assertEqual(transport.call_count, 1)
-
-
-    def test_review_notification_cli_approval_without_hold(self):
-        import contextlib
+    def test_removed_admin_commands_and_options_are_rejected(self):
+        from contextlib import redirect_stderr
         from wr.cli import main
-        module = notifications()
-        rows = [self.rows[0], self.rows[1], ['issue', 'warning', 'internal-week-mismatch', 'a', 'Wrong label']]
-        with patch.object(admin, 'compile_tex', self.compile):
-            result = admin.build_bundle(rows, self.storage, self.config, '2026-09-04', output=self.root / 'review', draft=True)
-        manifest = result['manifest']
-        directory = admin.paths(self.config)[1].parent
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / 'slack-webhook.url').write_text('https://hooks.slack.com/services/test/test/test')
-        with patch('wr.cli.notifications', return_value=module), patch.object(core, 'read_config', return_value=self.config), patch.object(module, 'post') as transport:
-            with contextlib.redirect_stdout(io.StringIO()) as out:
-                self.assertEqual(main(['notify-issues', '--manifest', manifest]), 0)
-                fingerprint = json.loads(out.getvalue())['approval']
-            transport.assert_not_called()
-            with contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(main(['notify-issues', '--manifest', manifest, '--send']), 1)
-            transport.assert_not_called()
-            with contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(main(['notify-issues', '--manifest', manifest, '--approved', fingerprint, '--send']), 0)
-            self.assertEqual(transport.call_count, 1)
-            with contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(main(['notify-held', '--manifest', manifest, '--held', '--send']), 1)
-            self.assertEqual(transport.call_count, 1)
+        for args in (['admin-paths'], ['discover'], ['probe-report'], ['build-bundle'], ['open-bundle'],
+                     ['notify-issues'], ['notify-held'], ['setup', '--admin-output', 'old'],
+                     ['setup', '--admin-data', 'old'], ['install-skills', '--services', 'agents', '--admin']):
+            with self.subTest(args=args), redirect_stderr(io.StringIO()), patch.object(core, 'read_config') as read:
+                with self.assertRaises(SystemExit) as error:
+                    main(args)
+                self.assertEqual(error.exception.code, 2)
+                read.assert_not_called()
+
+    def test_setup_preserves_unused_legacy_paths_without_validating_them(self):
+        from wr.cli import main
+        config_file = self.root / 'config.json'
+        old = {'admin_output': 'offline', 'admin_data': 'unavailable'}
+        config_file.write_text(json.dumps(old), encoding='utf-8')
+        with patch.dict(os.environ, WR_CONFIG=str(config_file)):
+            self.assertEqual(main(['setup', '--pdf-output', self.config['pdf_output']]), 0)
+            self.assertEqual(core.read_config(), {**old, **self.config})
 
 
 if __name__ == '__main__':

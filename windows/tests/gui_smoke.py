@@ -16,7 +16,8 @@ with tempfile.TemporaryDirectory() as temp:
     app = App(root)
     root.update()
     assert len(app.texts) == 5
-    assert len(app.settings) == 4
+    assert set(app.settings) == {'pdf_output', 'tex_bin'}
+    assert len(app.write_tab.master.tabs()) == 2
     app.fields['title'].set('한글 보고서 & test')
     app.form_file = Path(temp) / 'report.wr.json'
     app.texts['Progress'].insert('1.0', '## 변환 확인\n\n- **완료**')

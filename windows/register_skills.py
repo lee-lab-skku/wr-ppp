@@ -34,17 +34,17 @@ def main(read=input, write=print, home=None):
 
     label, service = CHOICES[choice]
     try:
-        result = install([service], administrator=True, home=home)
+        result = install([service], home=home)
     except (OSError, ValueError) as error:
         write(f'등록하지 못했습니다: {error}')
         return 1
 
     if result['installed']:
-        write(f'{label}에 wr-wr, admin-wr 스킬을 등록했습니다.')
+        write(f'{label}에 wr-wr 스킬을 등록했습니다.')
         for path in result['installed']:
             write(f'  {path}')
     else:
-        write(f'{label}에 두 스킬이 이미 등록되어 있습니다.')
+        write(f'{label}에 wr-wr 스킬이 이미 등록되어 있습니다.')
     write('VS Code의 AI 확장을 다시 시작하면 스킬 목록이 갱신됩니다.')
     return 0
 

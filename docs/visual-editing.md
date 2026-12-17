@@ -20,7 +20,8 @@ Uploaded image originals go into the report's `figures/` directory.
 To resume later, pass the edited file as the source and choose another new output filename.
 The command is available directly from the checkout; `setup.sh` continues to install `report-build` and the selected skills.
 
-The native Windows application retains its form editor, PDF generation, and administrator screens; its **시각 편집기** button opens this shared browser editor with the existing `.wr.json` save workflow described in the [Windows guide](../windows/README.md).
+On native Windows, select **시각 편집기** to open the shared browser editor.
+The [Windows guide](../windows/README.md) describes the `.wr.json` save workflow, form editor, and PDF generation.
 
 ## Network Access
 

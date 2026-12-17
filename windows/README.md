@@ -73,7 +73,7 @@ A crash may leave a sibling `.editor-lock` directory; remove it only after verif
 The interface currently uses Korean labels; the English control names in this guide describe their functions.
 
 The HTML editing interface is shared with the [Docker workflow's visual editor](../README.md#visual-editing).
-The native form, file saving, PDF generation, and administrator screens remain available, and browser edits use the existing Windows report files.
+The native form, file saving, and PDF generation remain available, and browser edits use the existing Windows report files.
 Line and page breaks may differ between the browser preview and the generated PDF; inspect the final PDF.
 The preview renders mathematics with KaTeX loaded from cdnjs; without network access it shows the TeX source instead, while editing, saving, and PDF generation still work offline.
 
@@ -109,36 +109,17 @@ The application supports report dates, serial numbers, and saving the PDF in the
 Reports longer than two pages produce a warning; content and pages are not truncated.
 Form-generated Windows sources include `kotex`; existing sources do not receive packages automatically.
 
-## Administrator Workflow
+## Moving Administrator Work to Bash
 
-Configure the final bundle output and optional administrator data directory in settings.
-Enter storage roots, time zones, and each member's ID, name, order, required status, and relative search directory.
-The current Windows user must have access to any NAS or UNC paths.
+The native Windows application now supports individual reports only.
+For weekly bundles and Slack notices, use [administrator setup](../docs/setup.md#administrator-mode) in a Linux, macOS, or WSL checkout with Docker.
+Use the administrator commands in that checkout's `skills/admin-wr/references/rollup-workflow.md`.
+The application ignores old administrator settings and leaves member records, PDFs, and webhook files in place.
 
-After discovery, double-click a member to select a candidate explicitly.
-Inspect PDFs for content and page count; modification time alone does not select a report.
-Follow **Create draft &rightarrow; inspect PDFs and issues &rightarrow; confirm after review**.
-Changes to the plan or source files after draft creation invalidate promotion.
-
-The application supports the existing TOML member configuration and `admin-wr-plan/v1` and `admin-wr-bundle/v1` TSV formats.
-Replace Linux absolute paths with Windows paths explicitly; files are not moved automatically.
-History lookup falls back from configured external storage to repository-local storage and then legacy final-output storage only when files are missing.
-Invalid records or mismatched hashes require review rather than being bypassed.
-
-The cover uses the existing LaTeX asset and retains the full history.
-Generation fails if the cover cannot fit on one page.
-Source PDFs are combined with pypdf while preserving every page and its dimensions.
-Historical states distinguish included, exceptional, required-missing, optional-not-included, and unknown submissions.
-
-Slack notifications reuse the existing Python implementation.
-Configuration does not send a message.
-Use `notify-issues` to preview draft review problems, optionally with an agent-authored `--message` JSON file.
-Sending requires administrator approval of the complete message for the destination channel and `--approved <preview-fingerprint> --send`; holding the bundle is not required.
-See the [shared Slack guide](../skills/admin-wr/references/slack-notifications.md) for supported issues, message authoring, and approval.
-The legacy `notify-held --held --send` command and GUI hold button retain missing-report hold behavior.
-Successful sends are deduplicated, and uncertain failures are never retried automatically.
-The webhook is stored in `slack-webhook.url` under the administrator data directory.
-Use Windows or NAS access controls to restrict that directory to you and authorized administrators.
+Configure the output and metadata paths as seen from that environment.
+If reusing earlier records, keep member IDs and PDF filenames stable and translate storage and search paths in a copy of the manager manifest.
+Verify historical PDF hashes before relying on those records.
+Update Windows registration commands to omit `--admin` and register `admin-wr` in the Bash environment separately.
 
 ## CLI and AI Workflows
 
@@ -148,17 +129,10 @@ Use Windows or NAS access controls to restrict that directory to you and authori
 .\Start-Weekly-Report.ps1 report-build C:\Sources\W1\main.tex --date 2026-09-04 --serial 17 --here
 .\Start-Weekly-Report.ps1 test
 .\Start-Weekly-Report.ps1 report-metadata --date 2026-09-04
-.\Start-Weekly-Report.ps1 admin-paths
-.\Start-Weekly-Report.ps1 discover
-.\Start-Weekly-Report.ps1 probe-report --storage-root C:\Reports --file C:\Reports\member-a\report.pdf
-.\Start-Weekly-Report.ps1 build-bundle --storage-root C:\Reports --plan C:\Review\plan.tsv --date 2026-09-04 --draft --output-dir C:\Review\draft
-.\Start-Weekly-Report.ps1 build-bundle --storage-root C:\Reports --plan C:\Review\plan.tsv --date 2026-09-04 --approved-with-issues --review C:\Review\draft\2026-09-W1.review.json
-.\Start-Weekly-Report.ps1 notify-issues --manifest C:\Review\draft\.manifests\2026-09-W1.manifest.tsv
 ```
 
-On Windows, replace the skills' shell commands with the corresponding subcommands above.
-External AI agents handle writing, evidence review, and candidate selection under the existing skill policies; the application does not embed an AI API.
-Register skill links through **Register AI skills** in settings or `install-skills --services agents,claude,antigravity --admin`.
+External AI agents assist with writing and evidence review under the `wr-wr` skill policies.
+Register the writing skill through **Register AI skills** in settings or `install-skills --services agents,claude,antigravity`.
 Registration tries symbolic links first and falls back to Windows junctions when permissions prevent them, so Developer Mode is not required.
 Conflicting entries are preserved by default.
 `--replace-existing` backs up and replaces only files or links; ordinary directories are never replaced.
@@ -167,10 +141,10 @@ If installation fails, link changes are rolled back.
 ### Use AI Skills in VS Code
 
 For a source checkout opened in VS Code, first run `Windows-Setup.ps1` to prepare `.venv` and confirm that `Start-Weekly-Report.ps1 preflight` succeeds.
-Then register the skills in the user directories for your chosen agents.
+Then register the writing skill in the user directories for your chosen agents.
 
 Run the interactive registration program from the cloned repository and select `1. Codex` or `2. Claude`.
-It links both `wr-wr` and `admin-wr` into the selected agent's user skill directory and leaves other agent directories unchanged.
+It links `wr-wr` into the selected agent's user skill directory and leaves other agent directories unchanged.
 No additional dependencies are required.
 
 ```powershell
@@ -178,21 +152,21 @@ python .\windows\register_skills.py
 ```
 
 If several Python commands are available, you can also use `py .\windows\register_skills.py`.
-The links point to the repository's canonical skill sources, so updating that checkout with `git pull` also updates the linked skills.
+The links point to the repository's canonical writing skill, so updating that checkout with `git pull` also updates the linked skill.
 
 To register multiple agents at once, use the existing CLI:
 
 ```powershell
 .\Windows-Setup.ps1
 .\Start-Weekly-Report.ps1 preflight
-.\Start-Weekly-Report.ps1 install-skills --services agents,claude --admin
+.\Start-Weekly-Report.ps1 install-skills --services agents,claude
 ```
 
 For an installed application, pass the same subcommands to `WeeklyReportCLI.exe` in the installation directory.
-Restart the VS Code AI extension after registration so it reloads the skills.
-Both skills resolve the installed `SKILL.md` link to locate their resource root.
-They use `Start-Weekly-Report.ps1` for source checkouts and `WeeklyReportCLI.exe` beside `_internal` for packaged installations.
-Do not run the references' Bash, Docker, `/tmp`, or `.local-config` examples on native Windows.
+Restart the VS Code AI extension after registration so it reloads the writing skill.
+The writing skill resolves the installed `SKILL.md` link to locate its resource root.
+It uses `Start-Weekly-Report.ps1` for source checkouts and `WeeklyReportCLI.exe` beside `_internal` for packaged installations.
+Use only the native commands in this guide when working in Windows.
 
 `codex`, `gemini`, and `copilot` are aliases for `agents`; identical destinations are installed only once.
 Rollback preserves entries changed by the user during registration and reports any backup it could not restore.
@@ -209,15 +183,9 @@ Rollback preserves entries changed by the user during registration and reports a
   Use the Docker workflow for untrusted sources that require those isolation guarantees.
 - A failed build preserves the existing PDF.
   Local PDF cleanup occurs only after the new output has been validated and saved.
-- Publication locks both the PDF and history destinations, revalidates sources, and replaces each file atomically, but the pair is not a single transaction.
-  A later history lookup detects an interruption between replacements through hash validation.
-- The GUI always reviews a draft first.
-  The CLI can directly publish an explicit plan without issues, as in the existing workflow.
 
 Git release auto-updates are available only in the Linux/macOS Bash workflow.
 Update Windows source checkouts through Git and installed applications through a new installer.
-If a publication lock remains, inspect the host and PID in the reported `.publish.lock/owner` file and remove the lock directory only after confirming that the process has exited.
-Do not remove another NAS user's active lock.
 
 ## Development and Change History
 

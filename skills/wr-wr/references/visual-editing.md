@@ -14,7 +14,6 @@ Review the source differences and final PDF within the user's authorized editing
 
 On native Windows, use the existing application's **시각 편집기** button for `.wr.json` reports, as described in `windows/README.md`.
 That path retains the native form persistence and build workflow.
-The native application remains available for normal report writing and administrator work.
 
 ## Preserve Content
 

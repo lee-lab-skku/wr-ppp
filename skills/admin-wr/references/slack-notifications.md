@@ -29,9 +29,6 @@ Webhook URL은 해당 채널에 글을 쓸 수 있는 비밀값이므로 채팅�
 
 ### URL 저장하기
 
-Windows에서는 스킬 진입점에서 확인한 `Start-Weekly-Report.ps1` 또는 `WeeklyReportCLI.exe`의 절대 경로에 `notify-issues --configure`를 전달합니다.
-아래 `scripts/notify-issues` 예시는 Linux/macOS 전용입니다.
-
 레포 디렉터리의 터미널에서 실행합니다.
 
 ```bash
@@ -53,7 +50,6 @@ NAS에 저장할 때는 공유 권한으로 이 파일을 보호하세요.
 
 ### 기본 메시지 미리보기
 
-Windows에서는 아래 `scripts/notify-issues` 호출을 확인한 Windows 런처의 `notify-issues` 하위 명령으로 바꾸고 Windows 절대 경로를 사용합니다.
 먼저 실제 취합 초안의 실행 TSV로 기본 메시지를 확인합니다.
 미리보기는 네트워크 요청을 하지 않으며 Webhook 설정도 읽지 않습니다.
 
@@ -168,5 +164,5 @@ Webhook URL이 만료되거나 채널 설정이 바뀌었다면 Slack 설정에�
 `notify-held`는 기존 사용법을 유지하는 호환 alias입니다.
 `notify-held --manifest ...`로 미리보고 `notify-held --manifest ... --held --send`로 기존의 필수 제출 누락 보류 알림을 보냅니다.
 이 경로는 실제 보류 결정과 기존 대상 채널·누락 보류 알림에 대한 권한을 요구하며, 추가 문제 유형을 발송할 권한으로 해석하지 않습니다.
-기존 발송 기록과 Windows 보류 버튼도 계속 이 동작을 사용합니다.
+기존 발송 기록을 계속 사용합니다.
 새 검토 문제 알림에는 `notify-issues`를 사용하세요.

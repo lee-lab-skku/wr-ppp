@@ -38,7 +38,7 @@ Preserve the builds' isolation and output-safety properties.
 Linux/macOS TeX containers run without network access and compile in temporary storage.
 A completed PDF should replace its target only after a successful build and validation, and containers must not modify source files.
 
-Windows must preserve the shared report policy, plan/manifest formats, publication safety, and skill destination aliases.
+Windows must preserve the shared report policy, individual PDF publication safety, and writing skill destination aliases.
 Native Windows builds do not provide container OS/network isolation, and Windows updates remain manual.
 Follow the [Windows development guide](../../windows/CONTRIBUTING.md) for implementation constraints and platform-specific validation.
 

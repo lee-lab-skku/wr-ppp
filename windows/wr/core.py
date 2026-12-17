@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import csv
-from contextlib import contextmanager
 import datetime as dt
 import hashlib
 import io
@@ -10,11 +9,9 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[2]))
 STATE_ROOT = (Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'WeeklyReport'
@@ -55,42 +52,6 @@ def atomic_write(path, data):
         staged.unlink(missing_ok=True)
 
 
-@contextmanager
-def publication_locks(*targets, timeout=30):
-    """Share the POSIX builder's directory locks, including partially shared destinations.
-
-    Never steal an existing lock: its owner may be publishing on another NAS host.
-    A terminated process leaves host/PID evidence for manual stale-lock recovery.
-    """
-    # Resolve directory aliases but not the file itself: os.replace replaces a
-    # destination symlink, so its link location is the publication destination.
-    locks = {}
-    for target in map(Path, targets):
-        lock = target.parent.resolve() / ('.' + target.name + '.publish.lock')
-        locks[os.path.normcase(str(lock))] = lock
-    held = []
-    deadline = time.monotonic() + timeout
-    try:
-        for name in sorted(locks):
-            lock = locks[name]
-            lock.parent.mkdir(parents=True, exist_ok=True)
-            while True:
-                try:
-                    lock.mkdir()
-                    break
-                except FileExistsError:
-                    if not lock.is_dir() or time.monotonic() >= deadline:
-                        raise ValueError(f'Bundle publication is locked: {lock}. Verify host/PID in owner before removing a stale lock.')
-                    time.sleep(min(0.1, max(0, deadline - time.monotonic())))
-            held.append(lock)
-            (lock / 'owner').write_text(f'{socket.gethostname()}\t{os.getpid()}\n', encoding='utf-8')
-        yield
-    finally:
-        for lock in reversed(held):
-            (lock / 'owner').unlink(missing_ok=True)
-            lock.rmdir()
-
-
 def refresh_pdf(path):
     """Notify viewers after replacement without losing a successfully published PDF."""
     try:
@@ -117,7 +78,7 @@ def validate_config(config):
     if not isinstance(config, dict):
         raise ValueError('설정은 JSON 객체여야 합니다.')
     config = dict(config)
-    for key in ('pdf_output', 'admin_output', 'admin_data', 'tex_bin'):
+    for key in ('pdf_output', 'tex_bin'):
         value = config.get(key)
         if value:
             path = Path(value).expanduser()
@@ -147,11 +108,6 @@ def metadata(value=None):
             'week-end': (monday + dt.timedelta(days=6)).isoformat()}
 
 
-def sha256(path):
-    with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
-
-
 def tsv(rows):
     output = io.StringIO(newline='')
     for row in rows:
@@ -159,11 +115,6 @@ def tsv(rows):
             raise ValueError('기록 필드에는 탭이나 줄바꿈을 넣을 수 없습니다.')
     csv.writer(output, delimiter='\t', lineterminator='\n', quoting=csv.QUOTE_NONE, quotechar=None).writerows(rows)
     return output.getvalue()
-
-
-def read_tsv(path):
-    return [r for r in csv.reader(Path(path).read_text(encoding='utf-8-sig').splitlines(), delimiter='\t', quoting=csv.QUOTE_NONE)
-            if r and r[0] and not r[0].startswith('#')]
 
 
 def tex_escape(text):
@@ -486,8 +437,6 @@ def tool(name, config):
 
 def preflight(config):
     from pypdf import PdfReader  # noqa: F401
-    import zoneinfo
-    zoneinfo.ZoneInfo('Asia/Seoul')
     return {'xelatex': tool('xelatex', config), 'python': sys.version.split()[0],
             'build_mode': 'native; shell escape disabled; not a container sandbox'}
 
@@ -544,32 +493,6 @@ def inspect_pdf(path):
     text = '\n'.join(p.extract_text() or '' for p in reader.pages)
     return {'pages': len(reader.pages), 'sha256': hashlib.sha256(data).hexdigest(),
             'text': text, 'creation-date': str((reader.metadata or {}).get('/CreationDate', '-'))}
-
-
-def checked_file(root, file):
-    root, file = Path(root).resolve(), Path(file)
-    if not file.is_absolute() or file.suffix.lower() != '.pdf' or not file.is_file():
-        raise ValueError(f'올바른 절대 PDF 경로가 아닙니다: {file}')
-    if file.is_symlink() or getattr(file, 'is_junction', lambda: False)():
-        raise ValueError('연결 파일은 허용하지 않습니다.')
-    resolved = file.resolve()
-    if not resolved.is_relative_to(root):
-        raise ValueError('보고서가 지정된 저장소 밖에 있습니다.')
-    current = file.parent
-    while current != root and current != current.parent:
-        if current.is_symlink() or getattr(current, 'is_junction', lambda: False)():
-            raise ValueError('연결 폴더는 검색하지 않습니다.')
-        current = current.parent
-    return resolved
-
-
-def probe(root, file):
-    file = checked_file(root, file)
-    before = (file.stat().st_mtime_ns, sha256(file))
-    info = inspect_pdf(file)
-    if before != (file.stat().st_mtime_ns, sha256(file)) or before[1] != info['sha256']:
-        raise ValueError('검사 중 원본 PDF가 변경되었습니다.')
-    return dict(info, file=str(file), mtime=int(file.stat().st_mtime))
 
 
 def report_pdf_name(name):

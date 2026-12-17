@@ -1,17 +1,15 @@
 # Administrator Manifest
 
 The manager manifest is human-managed configuration that defines the administrator's roster, reporting timezone, and authorized storage boundaries.
-This reference covers its location, required fields, and incomplete-configuration handling.
+This reference covers its location, required fields, and incomplete configuration.
 
 ## Resolve the Manifest Location
 
-With the platform's `--admin-data` setup option, its write location is `<directory>/manager-manifest.toml`; otherwise it is the repository-local `.manager-manifest.toml`.
-On Windows, configuration uses `.windows-config.json` for a source checkout or `%LOCALAPPDATA%/WeeklyReport/config.json` for a packaged installation.
-Resolve the active manifest path with the launcher's `admin-paths` subcommand; do not read `.local-config` or invoke a POSIX helper.
-On Linux/macOS, setup saves the optional base directory as `ADMIN_DATA_DIR` in `.local-config`.
+Setup saves the optional `--admin-data` directory as `ADMIN_DATA_DIR` in `.local-config`.
+The manifest lives at `<directory>/manager-manifest.toml`, defaulting to the repository-local `.manager-manifest.toml`.
 
 Setup creates a commented skeleton when absent and never guesses members or replaces an existing manifest.
-For reads, use the `manager-manifest` path returned by the platform's `admin-paths` command; a missing configured file falls back to the repository-local file.
+For reads, use the `manager-manifest` path returned by `scripts/admin-paths`; a missing configured file falls back to the repository-local file.
 An existing but invalid or incomplete configured manifest must be diagnosed rather than bypassed.
 
 ## Schema
@@ -69,4 +67,5 @@ Multiple roots are allowed only when the administrator actually wants all of the
 ## Incomplete Configuration
 
 If `storage_root` or members are absent, explain which values are missing and stop before discovery.
-If the active platform configuration has no administrator output directory, discovery and a temporary draft remain possible, but final promotion must wait until setup is rerun with an absolute `--admin-output` directory.
+If the administrator output directory is unset, discovery and a temporary draft remain possible.
+In that case, rerun setup with an absolute `--admin-output` directory before final promotion.

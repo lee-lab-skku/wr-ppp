@@ -92,7 +92,8 @@ This option also provides the migration path for a regular `report-build` file i
 ## Administrator Mode
 
 Administrator operating procedures and formats are defined in the [rollup workflow](../skills/admin-wr/references/rollup-workflow.md) and [manager manifest](../skills/admin-wr/references/manager-manifest.md).
-Install it with `--admin`; use optional `--admin-output` for final PDFs and `--admin-data` for the manager manifest and execution history:
+Use Bash and Docker on Linux, macOS, or WSL for administrator work.
+Install it with `--admin` and use optional `--admin-output` for final PDFs and `--admin-data` for the manager manifest and execution history:
 
 ```bash
 ./scripts/setup.sh ~/report-output danteev/texlive:latest \

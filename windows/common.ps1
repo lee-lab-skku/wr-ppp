@@ -49,7 +49,6 @@ function Invoke-WrNative {
     $process = [Diagnostics.Process]::Start($info)
     try {
         # Drain both pipes concurrently, displaying prompts even without a newline.
-        # Hidden terminal input (for example Slack configuration) must remain usable.
         $outBuffer = New-Object char[] 4096
         $errBuffer = New-Object char[] 4096
         if ($AsPipeline) { $stdout = $process.StandardOutput.ReadLineAsync() }

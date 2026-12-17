@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- [build] Remove administrator screens, commands, and skill registration from native Windows to keep roster management in the Bash/Docker workflow.
+  Follow the [Windows migration guide](windows/README.md#moving-administrator-work-to-bash) for existing installations.
+
 ## [2.0.0-beta] &mdash; 2026-12-08
 
 ### Fixed
