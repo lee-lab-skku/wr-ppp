@@ -2,22 +2,13 @@
 
 Use this workflow to select source PDFs, prepare a deterministic bundle plan, classify issues, and decide whether promotion requires approval.
 
-On native Windows, use the PowerShell/EXE command substitutions described in the skill entry point and `windows/README.md`; every Bash block, `scripts/...` path, `/tmp` path, Docker instruction, and `.local-config` reference below applies only to Linux/macOS.
-Do not execute or probe those POSIX helpers on Windows.
-Use the resolved absolute `Start-Weekly-Report.ps1` or `WeeklyReportCLI.exe` path with the matching subcommand, and use Windows absolute paths for plans and review directories.
-Preserve all review rules, and pass the native draft's generated `--review` record when promoting with approval.
-
 ## Prepare and Select Reports
 
 Resolve the execution environment and reporting period, search only authorized roots, and review candidate evidence before writing the plan.
 
 ### Preflight the Administrator Tools
 
-On Windows, run the resolved launcher with `preflight`.
-The native check does not use Docker.
-The remainder of this section describes Linux/macOS.
-
-On Linux/macOS, run the following from this skill directory as its own command before reading report storage:
+Run the following from this skill directory as its own command before reading report storage:
 
 ```bash
 scripts/admin-preflight
@@ -30,9 +21,6 @@ If Docker succeeds for the user but this direct command reports socket access de
 
 ### Resolve the Reporting Period
 
-On Windows, run the resolved launcher with `report-metadata --date YYYY-MM-DD`.
-The Bash example below is Linux/macOS only.
-
 Use a date supplied by the user.
 Otherwise resolve the current date in the manifest timezone, not the host's implicit timezone.
 Resolve the repository root and run the executable metadata helper with that explicit date:
@@ -42,8 +30,9 @@ Resolve the repository root and run the executable metadata helper with that exp
 ```
 
 The helper prints `report-metadata/v1` TSV containing the report date, canonical label, and Monday-to-Sunday period.
-Always pass the same date to the platform's `build-bundle` command.
-The canonical period identifies the bundle; it does not require each source PDF to contain the same label.
+Always pass the same date to the `scripts/build-bundle` command.
+The canonical period identifies the bundle even when a source PDF has no matching label.
+[Resolve the target roster](manager-manifest.md#resolve-the-target-roster) before inspecting any member directory.
 
 ### Discover Within Authorized Roots
 
@@ -53,14 +42,11 @@ Discover candidates only after preflight, using the manifest's authorized roots 
    It covers per-file fallback, PDF/hash verification, cumulative inclusion evidence, final storage, and publication recovery.
    Use the most recent verified successful bundle preceding the target date for candidate comparison, and all earlier verified weeks for the cover.
    Unverifiable history is `unknown`, not evidence of a missing submission; retain the first-run issue when no valid prior bundle exists.
-1. On Windows, use `admin-paths` to resolve configuration and history, then `discover` to enumerate candidates from the configured manifest.
-   Do not invoke `scripts/admin-paths` or read `.local-config` directly.
-
-   On Linux/macOS, the agent enumerates candidates directly with filesystem tools; no dedicated discovery command is installed.
-   Resolve each member's `search_roots` relative to the manifest's `storage_root`, verify that they remain within that storage without traversing directory symlinks, and enumerate only those roots.
-   For each member in manifest order, recursively enumerate regular files ending in `.pdf`, case-insensitively, below only that member's search roots.
+1. Enumerate candidates directly with filesystem tools for eligible members in manifest order.
+   Resolve each eligible member's `search_roots` relative to `storage_root` and verify containment without traversing directory symlinks.
+   Recursively enumerate regular files ending in `.pdf`, case-insensitively, below only those roots.
    Use NUL-delimited filesystem operations so spaces and Unicode names are preserved.
-   Exclude AppleDouble files named `._*.pdf`; do not follow directory symlinks.
+   Exclude AppleDouble files named `._*.pdf` and skip directory symlinks.
 1. Assess candidates from all available evidence:
    - whether their path, modification time, or SHA-256 differs from the prior selection;
    - proximity of filesystem or PDF metadata times to the reporting period;
@@ -75,7 +61,6 @@ A filesystem modification time alone is not sufficient evidence that a report be
 ### Probe Proposed PDFs
 
 Probe every proposed PDF before writing the plan, running each invocation as a standalone command.
-On Windows use the resolved launcher's `probe-report` subcommand; the following Bash example is Linux/macOS only:
 
 ```bash
 scripts/probe-report \
@@ -124,16 +109,19 @@ Never silently choose a weak candidate merely to complete the roster.
 ## Build, Confirm, and Promote
 
 Prepare the plan, publish clean bundles directly, and take every issue through temporary draft review before promotion.
-On Windows, invoke `build-bundle` and `open-bundle` through the resolved launcher.
-Put plans and drafts in an explicit Windows temporary or review directory.
-The Bash examples below are Linux/macOS only.
 
 ### Write the Temporary Plan
 
 Create the temporary UTF-8 plan using [Bundle Plan and Execution Formats](rollup-workflow/formats.md).
 It defines required member entries, candidate and issue records, cumulative history, execution records, and cover presentation.
-Include every member and the verified history prepared through [history management](rollup-workflow/history.md#prepare-cumulative-history).
-Every `exception` or `missing` entry needs a member-specific issue; global issues such as `first-run` are separate.
+Include exactly the target roster and its [cumulative history](rollup-workflow/history.md#prepare-cumulative-history).
+Every `exception` or `missing` entry needs a member-specific issue.
+Global issues such as `first-run` are separate.
+
+Check that the entry IDs match the roster before building.
+With Python 3.11 or newer, repeat the roster command with `--check-plan /tmp/admin-wr-plan.tsv` and require success.
+It checks the entry IDs and whether supplied history cells mark only weeks before membership as `inactive`.
+If the roster changes during review, repeat discovery and review the revised plan.
 
 ### Publish a Clean Bundle
 
@@ -147,7 +135,7 @@ scripts/build-bundle \
 ```
 
 Run each builder invocation as its own command rather than wrapping it with `bash`, a pipeline, or unrelated verification commands.
-After a clean build succeeds, use the absolute final PDF path printed on stdout as the argument to the platform's `open-bundle` command, invoked separately.
+After a clean build succeeds, use the absolute final PDF path printed on stdout as the argument to the `scripts/open-bundle` command, invoked separately.
 Open the file in the configured administrator output directory without requesting review or approval.
 If the viewer cannot be launched, report the opening failure separately from successful publication and provide a clickable final PDF path for manual opening.
 

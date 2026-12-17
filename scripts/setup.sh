@@ -258,6 +258,9 @@ timezone = "Asia/Seoul"
 # order = 10
 # required = true
 # search_roots = ["path/relative/to/storage-root"]
+# Optional dates include their entire reporting weeks. Omit open ends.
+# active_from = "2026-09-07"
+# active_until = "2026-12-20"
 EOF
     )
     # umask above requests 0600 at creation; NAS permissions may be server-managed.

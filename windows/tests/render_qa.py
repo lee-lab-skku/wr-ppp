@@ -13,7 +13,7 @@ qa = root / '.runtime/qa'
 result = json.loads((qa / 'results.json').read_text(encoding='utf-8'))
 output = root / 'windows/build/qa-images'
 output.mkdir(parents=True, exist_ok=True)
-for name, file in [('template', root / 'template.pdf'), ('korean', result['report']['pdf']), ('bundle', result['current_draft']['pdf'])]:
+for name, file in [('template', root / 'template.pdf'), ('korean', result['report']['pdf'])]:
     document = pdfium.PdfDocument(file)
     for index in range(len(document)):
         page = document[index]

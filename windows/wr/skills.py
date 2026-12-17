@@ -55,30 +55,28 @@ def _remove_link(path):
         os.rmdir(path)
 
 
-def install(services, administrator=False, replace=False, home=None):
+def install(services, *, replace=False, home=None):
     home = Path(home or Path.home())
-    names = ['wr-wr', 'admin-wr'] if administrator else ['wr-wr']
     normalized = list(dict.fromkeys(ALIASES.get(value, value) for value in services))
     if not normalized or any(x not in SERVICES for x in normalized):
         raise ValueError('agents, claude, antigravity 중 선택하세요. codex, gemini, copilot은 agents의 별칭입니다.')
     operations = []
     for service in normalized:
-        for name in names:
-            source = ROOT / 'skills' / name
-            destination = home / SERVICES[service] / 'skills' / name
-            if not source.is_dir():
-                raise ValueError(f'스킬 원본 폴더가 없습니다: {source}')
-            for parent in destination.parents:
-                if os.path.lexists(parent) and not parent.is_dir():
-                    raise ValueError(f'설치 상위 경로가 폴더가 아닙니다: {parent}')
-            if _is_link(destination) and destination.resolve() == source.resolve():
-                continue
-            if os.path.lexists(destination):
-                if destination.is_dir() and not _is_link(destination):
-                    raise ValueError(f'기존 디렉터리는 교체하지 않습니다: {destination}')
-                if not replace:
-                    raise ValueError(f'기존 항목을 보존했습니다: {destination}. 명시적 교체 옵션이 필요합니다.')
-            operations.append((source, destination))
+        source = ROOT / 'skills' / 'wr-wr'
+        destination = home / SERVICES[service] / 'skills' / 'wr-wr'
+        if not source.is_dir():
+            raise ValueError(f'스킬 원본 폴더가 없습니다: {source}')
+        for parent in destination.parents:
+            if os.path.lexists(parent) and not parent.is_dir():
+                raise ValueError(f'설치 상위 경로가 폴더가 아닙니다: {parent}')
+        if _is_link(destination) and destination.resolve() == source.resolve():
+            continue
+        if os.path.lexists(destination):
+            if destination.is_dir() and not _is_link(destination):
+                raise ValueError(f'기존 디렉터리는 교체하지 않습니다: {destination}')
+            if not replace:
+                raise ValueError(f'기존 항목을 보존했습니다: {destination}. 명시적 교체 옵션이 필요합니다.')
+        operations.append((source, destination))
     completed, backups = [], []
     try:
         for source, destination in operations:

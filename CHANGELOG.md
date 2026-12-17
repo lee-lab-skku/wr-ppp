@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [skill] Set optional reporting dates per member to limit discovery, cover columns, and missing-report notices to the target week's roster.
+  Weeks before a member joined show `N/A` on the cover.
+
+### Removed
+
+- [build] Remove administrator screens, commands, and skill registration from native Windows to keep roster management in the Bash/Docker workflow.
+  Follow the [Windows migration guide](windows/README.md#moving-administrator-work-to-bash) for existing installations.
+
 ## [2.0.0-beta] &mdash; 2026-12-08
 
 ### Fixed

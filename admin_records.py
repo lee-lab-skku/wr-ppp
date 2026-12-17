@@ -92,7 +92,7 @@ def _validate(kind, record):
                      'missing entry must have page_count 0 and absent source metadata/range')
     elif kind == 'history':
         _week(record.week)
-        _require(record.state in STATES | {'unknown'}, 'invalid history state')
+        _require(record.state in STATES | {'unknown', 'inactive'}, 'invalid history state')
     elif kind == 'candidate':
         _require(record.decision in {'selected', 'rejected'}, 'invalid candidate decision')
         _require(record.source != '-', 'source: expected a candidate source')

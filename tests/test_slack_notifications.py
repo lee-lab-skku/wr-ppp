@@ -50,6 +50,14 @@ class SlackTests(unittest.TestCase):
         self.assertEqual(payload["blocks"][0]["text"]["type"], "plain_text")
         self.assertFalse(payload["mrkdwn"])
 
+    def test_pre_membership_history_does_not_trigger_notices(self):
+        self.rows[2][4:6] = ["optional", "optional-missing"]
+        self.rows.append(["history", "2026-09-W1", "a", "inactive", "before-start"])
+        self.write_manifest()
+        for render in (NOTICE, MODULE["review_notice"]):
+            with self.assertRaisesRegex(ValueError, "No required reports|No supported review issues"):
+                render(self.manifest)
+
     def test_literal_quotes_do_not_strip_or_join_manifest_fields(self):
         for name in ('"Alice"', '"Alice', 'A "quoted" name'):
             with self.subTest(name=name):

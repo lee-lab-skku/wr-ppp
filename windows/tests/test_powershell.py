@@ -44,6 +44,13 @@ class PowerShellTests(unittest.TestCase):
                 result = self.run_ps(shell, checker, '-SourceRoot', str(self.root),
                                      '-ResourceRoot', str(resources))
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            unexpected = resources / 'skills/admin-wr'
+            unexpected.mkdir(parents=True)
+            try:
+                result = self.run_ps(shell, checker, '-SourceRoot', str(self.root), '-ResourceRoot', str(resources))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+            finally:
+                unexpected.rmdir()
             for name in names:
                 target = resources / name
                 original = target.read_bytes()

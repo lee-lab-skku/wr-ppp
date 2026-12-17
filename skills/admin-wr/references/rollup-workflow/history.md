@@ -5,10 +5,7 @@ The [format reference](formats.md) defines plan and execution fields; a record's
 
 ## Resolve Configuration and History Paths
 
-On native Windows, use the resolved launcher's `admin-paths` subcommand and Windows absolute paths, as described in the [skill entry point](../../SKILL.md#locate-configuration).
-Do not invoke `scripts/admin-paths` or read `.local-config` directly on Windows.
-
-On Linux/macOS, run `scripts/admin-paths` from this skill directory to resolve metadata locations from `.local-config`.
+Run `scripts/admin-paths` from this skill directory to resolve metadata locations from `.local-config`.
 Its successful TSV output contains `manager-manifest<TAB>path`, `history-output<TAB>directory`, and zero or more `history<TAB>week<TAB>path` records.
 Require the command to succeed before using its output, then read the returned manifest and history paths.
 The helper resolves locations only, so [verify the record and PDF](#verify-the-record-and-pdf) before trusting history.
@@ -42,17 +39,21 @@ Prepare the cover's history from verified weekly records in this order:
 
 1. For the cover's cumulative table, collect every earlier week, not just the most recent bundle, using the same precedence and PDF-hash verification.
 1. Use each week's own verified entry records as authoritative, rather than blindly copying a later bundle's cumulative snapshot.
-1. Match members by stable ID, using the current manifest roster and display names.
-1. Do not infer submission from a file's existence: this table records inclusion in the approved weekly bundle.
-1. For any known week whose record cannot be verified, use `unknown`; never turn absent evidence into `missing`.
-1. Include intervening weeks with no verified bundle as `unknown`, resolving their canonical labels with the metadata helper.
+1. Use only the [target week's roster](../manager-manifest.md#resolve-the-target-roster) and match each stable ID to its current display name.
+   Omit former members from later covers without changing their earlier PDFs or execution records.
+1. For weeks before a member's first reporting week, record `inactive` with the configured start date as evidence.
+   If a verified entry contradicts the dates, flag the conflict for review and resolve it before classifying that cell.
+1. For eligible weeks, record inclusion only from verified entries.
+   Use `unknown` for absent IDs, unverifiable records, and intervening weeks without a verified bundle.
+   Never infer membership dates, inclusion, or a missing submission from absent evidence.
+1. Resolve intervening week labels with the metadata helper.
 1. Do not invent a tracking start before the earliest available bundle; if no history exists, show only this week and retain the first-run approval issue.
 
 ## Preserve Final Records
 
 Final PDFs are written to the configured administrator output.
 Final execution TSVs are written to `<ADMIN_DATA_DIR>/manifests/<week>.manifest.tsv` when configured, otherwise `<repository>/.admin-wr/manifests/<week>.manifest.tsv`.
-The builder uses the platform's `admin-paths` result for this destination; read fallback never redirects writes to local storage.
+The builder uses the `scripts/admin-paths` result for this destination; read fallback never redirects writes to local storage.
 A write failure at the configured destination is an error, not permission to write elsewhere.
 
 New builds do not move/delete prior manifests.

@@ -79,7 +79,9 @@ Its references are the canonical task procedures:
 
 ## Administrator Mode
 
-Install the optional `admin-wr` skill with `--skills=agents --admin`; add `--admin-output=/absolute/path/to/bundles` and `--admin-data=/absolute/path/to/metadata` as needed.
+On Linux, macOS, or WSL, install the optional `admin-wr` skill with `--skills=agents --admin`.
+Add `--admin-output=/absolute/path/to/bundles` and `--admin-data=/absolute/path/to/metadata` as needed.
+Membership dates determine who appears on each week's cover.
 See [administrator setup](docs/setup.md#administrator-mode), the [manager manifest](skills/admin-wr/references/manager-manifest.md), and the [rollup workflow](skills/admin-wr/references/rollup-workflow.md) for configuration, discovery, review, and publication.
 Optional [Slack notices](skills/admin-wr/references/slack-notifications.md) require approval of each complete message before sending.
 

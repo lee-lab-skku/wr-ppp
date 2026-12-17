@@ -126,7 +126,7 @@ jobs:
       - name: Prepare bundled TinyTeX
         if: steps.tinytex-cache.outputs.cache-hit != 'true'
         run: .\windows\install-tex.ps1 -PrepareDistribution
-      - name: Test actual native TeX and administrator builds
+      - name: Test actual native report builds
         run: |
           . .\windows\common.ps1
           Invoke-WrChecked (Resolve-WrPython) @('windows/weekly_report.py', 'setup', '--tex-bin', (Join-Path $PWD '.runtime/TinyTeX/bin/windows'))

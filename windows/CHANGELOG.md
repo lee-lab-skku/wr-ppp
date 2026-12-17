@@ -21,10 +21,18 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ### Removed
 
+- Remove the native administrator module, its CLI and GUI controls, and the Slack command loaders.
+  Native setup registers only `wr-wr` and preserves unused configuration keys.
+  Packaging excludes the administrator skill, notification scripts, and the roster's timezone dependency.
 - Stop bundling `report_editor/assets/KaTeX-LICENSE.txt` and its line in the runtime notice index, because the shared editor now loads KaTeX from cdnjs and the bundle contains no KaTeX styles or fonts.
   The portable and installed smoke checks still compare the project notices and the package-relative editor HTML with the selected checkout.
 
 ### Validation
+
+- Tested the administrator removal in a Linux working tree based on `0f35f1e` with Python 3.13 and pypdf 6.18.0.
+  The native suite passed with 12 Windows-specific skips, and the hidden Tk smoke check confirmed two tabs and individual report saving.
+  The common suite passed with local HTTP sockets available.
+  Native Windows, PowerShell, TinyTeX, packaged binaries, and installer checks remain untested for this change.
 
 - Tested the shared editor's handling of a late KaTeX stylesheet in Windows Edge 158 with Python 3.12.10, from a working tree based on `0443126`.
   A temporary copy of the editor page inserted the stylesheet by script and received it after a 1.5-second delay, so its load event followed the first render.

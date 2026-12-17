@@ -73,7 +73,7 @@ def collect_runtime(output, scripts, python_root=None, distributions=None, binar
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     python_root = Path(python_root or sys.base_prefix)
-    distributions = distributions or {name: metadata.distribution(name) for name in ('pypdf', 'tzdata', 'pyinstaller')}
+    distributions = distributions or {name: metadata.distribution(name) for name in ('pypdf', 'pyinstaller')}
     files, components, toc = {}, {}, []
 
     def copy(source, name):
@@ -289,7 +289,7 @@ def verify_distribution(bundle, require_tex=False):
     bundle = Path(bundle)
     resource = bundle / '_internal'
     runtime = json.loads((resource / 'licenses/runtime.json').read_text(encoding='utf-8'))
-    if runtime.get('schema') != 1 or not {'python', 'pypdf', 'tzdata', 'pyinstaller'} <= runtime['components'].keys():
+    if runtime.get('schema') != 1 or not {'python', 'pypdf', 'pyinstaller'} <= runtime['components'].keys():
         raise ValueError('Incomplete runtime notice inventory')
     for name, component in runtime['components'].items():
         if not component.get('files') or any(p not in runtime['files'] for p in component['files']):

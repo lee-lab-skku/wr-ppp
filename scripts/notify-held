@@ -15,7 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
-# Resolve installed symlinks; frozen Windows imports use the bundled module.
+# Resolve installed symlinks to import the shared execution record parser.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from admin_records import read_manifest
 
