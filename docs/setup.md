@@ -111,6 +111,8 @@ The manifest can be stored on a NAS that manages permissions on the server; setu
 Omitting it with `--admin` selects the existing repository-local `.manager-manifest.toml` and `.admin-wr/manifests/` locations.
 When reading a missing configured file, the workflow falls back to its local counterpart; writes still use the configured destination.
 
+Set [membership dates](../skills/admin-wr/references/manager-manifest.md#joining-and-leaving) to keep former members available for past weeks and exclude future arrivals.
+The optional `scripts/admin-roster` helper lists eligible IDs with Python 3.11 or newer.
 For discovery, draft review, publication, and lock recovery, follow the [rollup workflow](../skills/admin-wr/references/rollup-workflow.md).
 Optional Slack notices require Python 3 and approval of each complete message; see the canonical [Slack guide](../skills/admin-wr/references/slack-notifications.md).
 

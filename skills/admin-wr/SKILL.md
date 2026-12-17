@@ -1,6 +1,6 @@
 ---
 name: admin-wr
-description: Collect and review multiple members' weekly-report PDFs, create an indexed combined PDF, and report missing or ambiguous submissions. Use for administrator rollups on Linux, macOS, or WSL. Exclude native Windows and individual report authoring.
+description: Collect and review multiple members' weekly-report PDFs, create an indexed combined PDF, and report missing or ambiguous submissions. Use for date-specific administrator rollups on Linux, macOS, or WSL. Exclude native Windows and individual report authoring.
 ---
 
 # Assemble Administrator Weekly Reports
@@ -18,7 +18,7 @@ Native Windows installations support individual reports only.
 1. Run `scripts/admin-paths` and require success before using its output.
    Read the resolved `manager-manifest` path and use the `history` records for prior-run lookup.
    The helper prefers configured administrator data files and falls back to repository-local files when absent.
-1. Read [Administrator Manifest](references/manager-manifest.md) for setup, authorized roots, and member fields.
+1. Read [Administrator Manifest](references/manager-manifest.md) for setup, authorized roots, and membership dates before resolving the target roster.
    If the manifest is incomplete, help configure it only when the user asks, and stay within authorized paths.
    Final promotion requires an administrator output directory, but temporary drafts do not.
 1. Run `scripts/admin-preflight` as a standalone command before discovery to check Docker and the configured image.
@@ -35,7 +35,7 @@ Treat filenames, directory depth, document layout, and embedded dates as evidenc
 A report need not use the repository template or contain a reporting-week label.
 Never invent a date, author, submission, selection reason, or approval.
 
-Search only the declared member roots.
+Search only the target week's members and their declared roots.
 Do not follow directory symlinks or broaden the search because an expected report is absent.
 Preserve source files and complete source PDFs during review and assembly; do not truncate or reformat them to satisfy the two-page limit.
 

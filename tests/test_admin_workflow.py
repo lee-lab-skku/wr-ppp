@@ -140,6 +140,25 @@ else:
         self.assertIn("history\t2026-08-W4\tmember-a\tmissing\tverified-august", manifest.read_text())
         self.assertNotIn("2--3", rendered)
 
+    def test_before_membership_is_not_missing_or_unverified(self):
+        self.plan.write_text(self.clean_plan +
+            "history\t2026-08-W4\tmember-a\tinactive\tbefore-start\n")
+        pdf, manifest = map(Path, self.build().stdout.splitlines())
+        cover = pdf.read_text()
+        self.assertIn(r"\def\BundleRequiredCount{1}", cover)
+        self.assertIn("2026-08-W4 & N/A", cover)
+        self.assertIn("2026-09-W1 & O", cover)
+        self.assertEqual(read_manifest(manifest).bundle.state, "complete")
+        self.assertIn("history\t2026-08-W4\tmember-a\tinactive\tbefore-start", manifest.read_text())
+
+    def test_nonmembers_cannot_have_current_entries_or_history_columns(self):
+        for extra in ("entry\t20\tformer\tFormer\toptional\tinactive\t-\toutside-roster\n",
+                      "history\t2026-08-W4\tformer\tincluded\tverified\n"):
+            with self.subTest(extra=extra):
+                self.plan.write_text(self.clean_plan + extra)
+                self.build(status=2)
+                self.assertFalse(self.output.exists())
+
     def test_unknown_history_requires_review_and_is_not_missing(self):
         self.plan.write_text(self.clean_plan +
             "history\t2026-08-W4\tmember-a\tunknown\tinvalid-prior-hash\n")
@@ -314,6 +333,63 @@ class AdminPathTests(unittest.TestCase):
                                 text=True, capture_output=True, cwd=self.root)
         self.assertEqual(result.returncode, status, result.stderr)
         return result
+
+    @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
+    def test_roster_uses_whole_weeks_without_opening_member_directories(self):
+        self.local.write_text("""schema = 1
+storage_root = "/unavailable"
+timezone = "Asia/Seoul"
+[[members]]
+id = "new"
+order = 30
+active_from = "2027-01-04"
+[[members]]
+id = "old"
+order = 10
+active_until = "2026-12-30"
+[[members]]
+id = "always"
+order = 20
+""")
+        for day, expected in (("2027-01-03", ["old\t-\t2026-12-W5", "always\t-\t-"]),
+                              ("2027-01-04", ["always\t-\t-", "new\t2027-01-W1\t-"])):
+            result = subprocess.run([sys.executable, self.repo / "skills/admin-wr/scripts/admin-roster",
+                                     "--manifest", self.local, "--date", day],
+                                    cwd=self.root, text=True, capture_output=True, check=True)
+            self.assertEqual(result.stdout.splitlines(), expected)
+
+    @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
+    def test_check_plan_rejects_departed_members_and_wrong_history(self):
+        self.local.write_text('schema = 1\n[[members]]\nid = "member-a"\norder = 10\nactive_from = "2026-09-01"\n'
+                              '[[members]]\nid = "old"\norder = 20\nactive_until = "2026-08-30"\n')
+        command = [sys.executable, self.repo / "scripts/admin-roster", "--manifest", self.local,
+                   "--date", "2026-09-11", "--check-plan", self.plan]
+        history = "history\t2026-08-W4\tmember-a\tinactive\tactive_from=2026-09-01\n"
+        self.plan.write_text(self.clean_plan + history)
+        result = subprocess.run(command, cwd=self.root, text=True, capture_output=True, check=True)
+        self.assertEqual(result.stdout, "member-a\t2026-09-W1\t-\n")
+        for plan in (self.clean_plan.replace("member-a", "old"),
+                     self.clean_plan + history.replace("inactive", "unknown"),
+                     self.clean_plan + history.replace("2026-08-W4", "2026-09-W1"),
+                     self.clean_plan + history.replace("member-a", "old")):
+            with self.subTest(plan=plan):
+                self.plan.write_text(plan)
+                result = subprocess.run(command, cwd=self.root, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
+    def test_roster_rejects_invalid_bounds_without_partial_output(self):
+        for bounds in ('active_from = "2026-02-29"', 'active_until = 17',
+                       'active_from = "2026-09-04"\nactive_until = "2026-09-03"'):
+            self.local.write_text('schema = 1\n[[members]]\nid = "ok"\norder = 1\n'
+                                  '[[members]]\nid = "bad"\norder = 2\n' + bounds)
+            result = subprocess.run([sys.executable, self.repo / "scripts/admin-roster",
+                                     "--manifest", self.local, "--date", "2026-09-04"],
+                                    cwd=self.root, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("bad", result.stderr)
+            self.assertEqual(result.stdout, "")
 
     def test_shared_aliases_and_antigravity_install_identical_skill_links(self):
         self.setup("--skills=agents,claude,antigravity", "--admin")

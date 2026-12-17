@@ -406,7 +406,7 @@ do
                 die "Invalid history record at plan line $LINE_NUMBER." 2
             fi
             case $f3 in
-                included|exception|missing|optional-missing|unknown) ;;
+                included|exception|missing|optional-missing|inactive|unknown) ;;
                 *) die "Invalid history state at plan line $LINE_NUMBER." 2 ;;
             esac
             printf '%s\t%s\t%s\t%s\n' "$f1" "$f2" "$f3" "$f4" >> "$HISTORY"
@@ -794,6 +794,7 @@ awk -F '\t' -v weeks="$HISTORY_WEEKS" -v names="$HISTORY_NAMES" \
         if (state == "exception") return "O*"
         if (state == "missing") return "X"
         if (state == "optional-missing") return "--"
+        if (state == "inactive") return "N/A"
         return "?"
     }
     { states[$1 SUBSEP $2] = $3 }

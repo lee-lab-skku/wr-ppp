@@ -1,7 +1,7 @@
 # Administrator Manifest
 
 The manager manifest is human-managed configuration that defines the administrator's roster, reporting timezone, and authorized storage boundaries.
-This reference covers its location, required fields, and incomplete configuration.
+This reference covers its location, required fields, reporting dates, and incomplete configuration.
 
 ## Resolve the Manifest Location
 
@@ -25,6 +25,7 @@ display_name = "구성원 가"
 order = 10
 required = true
 search_roots = ["member-a"]
+active_until = "2026-09-06"
 
 [[members]]
 id = "member-b"
@@ -32,6 +33,7 @@ display_name = "구성원 나"
 order = 20
 required = true
 search_roots = ["member-b/current-period"]
+active_from = "2026-09-07"
 ```
 
 Every top-level field is required:
@@ -53,10 +55,45 @@ Every member requires these fields:
 | `required` | Boolean |
 | `search_roots` | One or more paths relative to `storage_root` |
 
+## Joining and Leaving
+
+Use one stable ID per person and keep their table when they leave.
+Never reuse an ID for a replacement, even if the display name or folder matches.
+Set either or both optional dates as `YYYY-MM-DD` strings in the reporting timezone.
+Omitting a date leaves that end open, so existing members without dates remain eligible every week.
+
+- **`active_from`** sets the first reporting week, including the week containing that date.
+- **`active_until`** sets the last reporting week, including the week containing that date.
+
+Reject invalid dates and an end before the start.
+For each Monday-to-Sunday period, include a member if their date range overlaps any day of that period.
+In the example, member A reports through the week ending September 6 and member B starts the following week.
+If someone leaves on Monday with no report due that week, set the end to the preceding Sunday.
+Apply `required` only during membership.
+
+## Resolve the Target Roster
+
+Use the target report date for the whole run, including a rebuild.
+With Python 3.11 or newer, run the roster helper from the skill directory with the resolved manifest path and date.
+
+```bash
+scripts/admin-roster --manifest /absolute/path/to/manager-manifest.toml --date 2026-09-11
+```
+
+Require success before using its output.
+It checks IDs, order, and membership dates and prints one tab-separated row per eligible member in display order.
+Each row gives the ID, first week, and last week, with `-` for an open end.
+Check the remaining fields and storage boundaries separately.
+Without Python 3.11, resolve each date with the repository's `scripts/report-metadata.sh --date` and apply the same inclusive week rules.
+
+If nobody is eligible, report the empty roster and stop before discovery or publication.
+Keep only eligible IDs for searches, plan entries, cover columns, and notifications.
+
 ## Authorized Search Roots
 
-Each search root is relative to `storage_root`.
-Reject absolute roots, `..` path components, missing directories, directory-symlink components, and paths whose physical resolution escapes the storage root.
+For every member, require paths relative to `storage_root` and reject `..` components.
+Check directories only for members eligible for the target week.
+For those members, reject missing directories, directory-symlink components, and paths whose physical resolution escapes the storage root.
 Do not follow directory symlinks while searching.
 The configured administrator output directory must not be inside a member search root.
 

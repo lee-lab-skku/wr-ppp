@@ -10,14 +10,15 @@ Use it when writing a plan or interpreting records; [history management](history
 Create a UTF-8, tab-separated file in temporary storage.
 Fields must not contain tabs or newlines.
 Use absolute source paths.
-The first record and every member entry are required:
+Provide the schema and one entry per [target-week member](../manager-manifest.md#resolve-the-target-roster).
+Omit all other IDs from every record type.
 
 ```text
 schema	admin-wr-plan/v1
 entry	10	member-a	구성원 가	required	exception	/absolute/path/to/report-storage/member-a/report-current.pdf	ambiguous-best
 entry	20	member-b	구성원 나	required	missing	-	missing-report
 history	2026-08-W4	member-a	included	/absolute/path/to/2026-08-W4.manifest.tsv
-history	2026-08-W4	member-b	missing	/absolute/path/to/2026-08-W4.manifest.tsv
+history	2026-08-W4	member-b	inactive	active_from=2026-09-01
 candidate	member-a	selected	/absolute/path/to/report-storage/member-a/report-current.pdf	ambiguous-best
 candidate	member-a	rejected	/absolute/path/to/report-storage/member-a/report-previous.pdf	older-candidate
 issue	error	ambiguous-report	member-a	Several plausible PDFs were found.
@@ -31,13 +32,15 @@ Fields after each record name have the following order:
 | `entry` | `order`, `id`, `display_name`, `required` or `optional`, `included` or `exception` or `missing` or `optional-missing`, source path or `-`, machine-readable reason code |
 | `candidate` | Member ID, `selected` or `rejected`, absolute path, reason code |
 | `issue` | `error` or `warning`, code, member ID or `-`, concise message |
-| `history` | Canonical week, member ID, state, evidence: verified manifest path or concise explanation of unavailable evidence |
+| `history` | Canonical week, member ID, state, evidence (verified manifest path, membership start date, or reason evidence is unavailable) |
 
 Every `exception` or `missing` entry must have at least one issue naming that member; global issues such as `first-run` may be added separately.
 
 History records are an optional additive extension of `admin-wr-plan/v1`.
-For normal skill runs, use [verified cumulative history](history.md#prepare-cumulative-history) to include every earlier week from the start of available history through the week before the target week, with one cell per current member.
-Accepted historical states are `included`, `exception`, `missing`, `optional-missing`, and `unknown`.
+Use [verified cumulative history](history.md#prepare-cumulative-history) for every prior week since tracking began, with one cell per target-week member.
+Historical states include the four entry states plus `unknown` and `inactive`.
+Use `inactive` only for history before a documented start week.
+It requires no review by itself.
 
 The builder rejects duplicate member/week pairs, unknown member IDs, and current or future weeks; this week's row values come from the proposed entries.
 The builder consumes explicit history without searching storage or making evidence judgments.
@@ -79,9 +82,9 @@ The first page replaces the current-only status list with the cumulative table, 
 Its cumulative table uses weeks as rows in descending order (this week first), and members as columns in manifest order.
 Highlight the target bundle week's entire row with a pale blue background, including when rebuilding an earlier week.
 
-The legend distinguishes `O` (included), `O*` (exception), `X` (missing required report), `--` (optional not included), and `?` (unknown).
+The legend distinguishes `O` (included), `O*` (exception), `X` (required omission), `--` (optional omission), `N/A` (before membership), and `?` (unknown).
 Draft current-week cells describe proposed inclusion, while historical cells describe verified final records.
-Keep all members in one table with a single row per week.
+Show only target-week members in one table with a single row per week.
 Use compact column spacing and angled member names so larger rosters remain readable without repeating the history.
 
 Never discard older weeks to fit the cover; the one-page overflow check fails safely if the full table does not fit, requiring a layout adjustment before rebuilding.

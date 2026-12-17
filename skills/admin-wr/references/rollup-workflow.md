@@ -32,6 +32,7 @@ Resolve the repository root and run the executable metadata helper with that exp
 The helper prints `report-metadata/v1` TSV containing the report date, canonical label, and Monday-to-Sunday period.
 Always pass the same date to the `scripts/build-bundle` command.
 The canonical period identifies the bundle even when a source PDF has no matching label.
+[Resolve the target roster](manager-manifest.md#resolve-the-target-roster) before inspecting any member directory.
 
 ### Discover Within Authorized Roots
 
@@ -41,8 +42,8 @@ Discover candidates only after preflight, using the manifest's authorized roots 
    It covers per-file fallback, PDF/hash verification, cumulative inclusion evidence, final storage, and publication recovery.
    Use the most recent verified successful bundle preceding the target date for candidate comparison, and all earlier verified weeks for the cover.
    Unverifiable history is `unknown`, not evidence of a missing submission; retain the first-run issue when no valid prior bundle exists.
-1. Enumerate candidates directly with filesystem tools for members in manifest order.
-   Resolve each member's `search_roots` relative to `storage_root` and verify containment without traversing directory symlinks.
+1. Enumerate candidates directly with filesystem tools for eligible members in manifest order.
+   Resolve each eligible member's `search_roots` relative to `storage_root` and verify containment without traversing directory symlinks.
    Recursively enumerate regular files ending in `.pdf`, case-insensitively, below only those roots.
    Use NUL-delimited filesystem operations so spaces and Unicode names are preserved.
    Exclude AppleDouble files named `._*.pdf` and skip directory symlinks.
@@ -113,8 +114,14 @@ Prepare the plan, publish clean bundles directly, and take every issue through t
 
 Create the temporary UTF-8 plan using [Bundle Plan and Execution Formats](rollup-workflow/formats.md).
 It defines required member entries, candidate and issue records, cumulative history, execution records, and cover presentation.
-Include every member and the verified history prepared through [history management](rollup-workflow/history.md#prepare-cumulative-history).
-Every `exception` or `missing` entry needs a member-specific issue; global issues such as `first-run` are separate.
+Include exactly the target roster and its [cumulative history](rollup-workflow/history.md#prepare-cumulative-history).
+Every `exception` or `missing` entry needs a member-specific issue.
+Global issues such as `first-run` are separate.
+
+Check that the entry IDs match the roster before building.
+With Python 3.11 or newer, repeat the roster command with `--check-plan /tmp/admin-wr-plan.tsv` and require success.
+It checks the entry IDs and whether supplied history cells mark only weeks before membership as `inactive`.
+If the roster changes during review, repeat discovery and review the revised plan.
 
 ### Publish a Clean Bundle
 

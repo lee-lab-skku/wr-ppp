@@ -30,10 +30,17 @@ Keep candidate selection, evidence assessment, issue classification, and approva
 The deterministic builder consumes an explicit plan and selected PDFs; it must not discover reports, parse the manager configuration, or judge evidence.
 Keep shared helpers canonical across command and skill entry points.
 
-Restrict discovery to declared member roots without following directory symlinks or escaping storage.
-Report filenames, internal labels, and templates must remain unrestricted; source PDFs must never be modified or deleted.
-Preflight must distinguish host, Docker access, image dependency, and runtime failures while preserving the underlying error.
-Keep PDF inspection dependencies in the configured container rather than requiring host Poppler tools.
+Apply these constraints when preparing a plan.
+
+- **Membership** depends on the target Monday-to-Sunday period, including rebuilds across month or year boundaries.
+  Only eligible IDs belong in the plan, including its historical cells.
+  Keep stable IDs across roster edits and distinguish weeks before membership from optional omissions and gaps in evidence.
+- **Discovery** starts after resolving eligibility so a departed member's archived folder can be offline.
+  The optional `scripts/admin-roster` command resolves eligibility and checks plan membership without touching member storage.
+  The skill checks the remaining fields and restricts discovery to eligible members' declared roots without following directory symlinks or escaping storage.
+  Allow any report filename, internal label, or template and preserve the original PDFs.
+- **Preflight** must distinguish host, Docker access, image dependency, and runtime failures while preserving the underlying error.
+  Keep PDF inspection dependencies in the configured container rather than requiring host Poppler tools.
 
 Preserve all selected source pages and their aspect ratios, manifest ordering, and a single-page A4 index with cumulative inclusion history.
 Reject cover overflow instead of dropping history, and keep missing, exceptional, optional, and unknown states distinguishable.
