@@ -52,7 +52,11 @@ def check_plan(path, members):
     entries = set()
     with path.open(encoding="utf-8") as stream:
         for number, line in enumerate(stream, 1):
-            fields = line.rstrip("\n").split("\t")
+            # Split as the builder's tab-delimited `read` does: it drops empty fields,
+            # so a row with stray tabs that the builder accepts is still checked here.
+            fields = [field for field in line.rstrip("\n").split("\t") if field]
+            if not fields:
+                continue
             if fields[0] == "entry" and len(fields) == 8:
                 entries.add(fields[2])
             elif fields[0] == "history" and len(fields) == 5:

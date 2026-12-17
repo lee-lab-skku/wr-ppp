@@ -371,6 +371,9 @@ order = 20
         for plan in (self.clean_plan.replace("member-a", "old"),
                      self.clean_plan + history.replace("inactive", "unknown"),
                      self.clean_plan + history.replace("2026-08-W4", "2026-09-W1"),
+                     # The builder's tab-delimited read drops empty fields, so it accepts these rows.
+                     self.clean_plan + history.replace("2026-08-W4", "2026-09-W1").replace("\n", "\t\n"),
+                     self.clean_plan + history.replace("inactive", "unknown").replace("history\t", "history\t\t"),
                      self.clean_plan + history.replace("member-a", "old")):
             with self.subTest(plan=plan):
                 self.plan.write_text(plan)
