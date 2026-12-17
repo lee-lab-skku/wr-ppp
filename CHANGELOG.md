@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-rc] &mdash; 2026-12-18
+
 ### Added
 
 - [skill] set optional reporting dates per member to limit discovery, cover columns, and missing-report notices to the target week's roster.
@@ -17,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - [build] remove administrator screens, commands, and skill registration from native Windows to keep roster management in the Bash/Docker workflow.
-  Follow the [Windows migration guide](windows/README.md#moving-administrator-work-to-bash) for existing installations.
+  Follow the [Windows migration guide](https://github.com/lee-lab-skku/wr-ppp/blob/v2.0.0-rc/windows/README.md#moving-administrator-work-to-bash) for existing installations.
 
 ## [2.0.0-beta] &mdash; 2026-12-08
 
@@ -290,7 +292,8 @@ Parent tag: [v1.4.0](https://github.com/lee-lab-skku/wr-ppp/releases/tag/v1.4.0)
 - [docs] a Keep a Changelog release history with component-prefixed entries.
 - [docs] a GitHub badge that reports the latest SemVer tag as the latest repository version.
 
-[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0-beta...HEAD
+[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0-rc...HEAD
+[2.0.0-rc]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0-beta...v2.0.0-rc
 [2.0.0-beta]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.1...v2.0.0-beta
 [1.6.1]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0-rc...v1.6.0

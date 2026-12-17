@@ -20,6 +20,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 - Reviewed the new package on Linux: the `tlgs.windows` container from the current package database matched its recorded SHA512, and its `README.TEXLIVE` identifies Ghostscript 10.08.1.
   The upstream source archive matched Artifex's published SHA512 and the TeX Live copy byte for byte, and the Windows patch applied to it at zero fuzz across 42 files.
   The common suite passed, including the Ghostscript identity checks; Windows TeX preparation, packaging, and installer checks were not run locally.
+- [Test and release run 50146007955](https://github.com/lee-lab-skku/wr-ppp/actions/runs/50146007955) on `1f6ca84` prepared TinyTeX with revision 81495 and passed packaging and installer checks.
 
 ## 2026-12-18 &mdash; Native administrator removal
 
