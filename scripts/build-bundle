@@ -406,7 +406,7 @@ do
                 die "Invalid history record at plan line $LINE_NUMBER." 2
             fi
             case $f3 in
-                included|exception|missing|optional-missing|inactive|unknown) ;;
+                included|exception|missing|optional-missing|inactive|skipped|unknown) ;;
                 *) die "Invalid history state at plan line $LINE_NUMBER." 2 ;;
             esac
             printf '%s\t%s\t%s\t%s\n' "$f1" "$f2" "$f3" "$f4" >> "$HISTORY"
@@ -571,6 +571,19 @@ if [[ -s $HISTORY ]] && ! awk -F '\t' '
 ' "$SORTED_ENTRIES" "$HISTORY"
 then
     die "History contains an unknown member or duplicate member/week." 2
+fi
+# A skipped week was not run for anyone, so a partial skip would be contradictory.
+if ! awk -F '\t' '
+    NR == FNR { members[$2] = 1; next }
+    { cells[$1 SUBSEP $2] = $3; if ($3 == "skipped") skipped[$1] = 1 }
+    END {
+        for (week in skipped) for (member in members)
+            if (cells[week SUBSEP member] != "skipped") invalid = 1
+        exit invalid
+    }
+' "$SORTED_ENTRIES" "$HISTORY"
+then
+    die "A skipped history week must mark every member as skipped." 2
 fi
 if awk -F '\t' '
     NR == FNR { members[$2] = 1; next }
@@ -819,8 +832,12 @@ awk -F '\t' -v weeks="$HISTORY_WEEKS" -v names="$HISTORY_NAMES" \
         for (w = 1; w <= week_count; w++) {
             if (week_list[w] == current) print "\\rowcolor{currentweekblue}"
             printf "%s", week_list[w]
-            for (m = 1; m <= member_count; m++)
-                printf " & %s", mark(states[week_list[w] SUBSEP ids[m]])
+            # Validation guarantees that a skipped week is skipped for every member.
+            if (states[week_list[w] SUBSEP ids[1]] == "skipped")
+                printf " & \\multicolumn{%d}{c}{SKIPPED}", member_count
+            else
+                for (m = 1; m <= member_count; m++)
+                    printf " & %s", mark(states[week_list[w] SUBSEP ids[m]])
             print " \\\\"
         }
         print "\\bottomrule\n\\end{tabularx}\\par\\endgroup"

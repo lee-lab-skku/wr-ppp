@@ -151,6 +151,26 @@ else:
         self.assertEqual(read_manifest(manifest).bundle.state, "complete")
         self.assertIn("history\t2026-08-W4\tmember-a\tinactive\tbefore-start", manifest.read_text())
 
+    def test_skipped_week_spans_the_row_without_review(self):
+        self.plan.write_text(self.clean_plan +
+            "history\t2026-08-W4\tmember-a\tskipped\tskipped_weeks=2026-08-24\n")
+        pdf, manifest = map(Path, self.build().stdout.splitlines())
+        cover = pdf.read_text()
+        self.assertIn(r"2026-08-W4 & \multicolumn{1}{c}{SKIPPED}", cover)
+        self.assertEqual(read_manifest(manifest).bundle.state, "complete")
+        self.assertNotIn("\nissue\t", manifest.read_text())
+        self.assertIn("history\t2026-08-W4\tmember-a\tskipped\tskipped_weeks=2026-08-24", manifest.read_text())
+
+    def test_partial_skip_is_rejected(self):
+        other = "entry\t20\tmember-b\tB\toptional\toptional-missing\t-\tnone\n"
+        for cell in ("unknown", "included"):
+            with self.subTest(cell=cell):
+                self.plan.write_text(self.clean_plan + other +
+                    "history\t2026-08-W4\tmember-a\tskipped\tskipped\n"
+                    f"history\t2026-08-W4\tmember-b\t{cell}\tverified\n")
+                self.assertIn("skipped", self.build(status=2).stderr)
+                self.assertFalse(self.output.exists())
+
     def test_nonmembers_cannot_have_current_entries_or_history_columns(self):
         for extra in ("entry\t20\tformer\tFormer\toptional\tinactive\t-\toutside-roster\n",
                       "history\t2026-08-W4\tformer\tincluded\tverified\n"):
@@ -379,6 +399,43 @@ order = 20
                 self.plan.write_text(plan)
                 result = subprocess.run(command, cwd=self.root, text=True, capture_output=True)
                 self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
+    def test_skipped_weeks_stop_the_target_week_and_fill_whole_history_weeks(self):
+        self.local.write_text('schema = 1\nskipped_weeks = ["2026-08-26", "2026-09-10"]\n'
+                              '[[members]]\nid = "member-a"\norder = 10\nactive_from = "2026-09-01"\n')
+        command = [sys.executable, self.repo / "scripts/admin-roster", "--manifest", self.local]
+        result = subprocess.run(command + ["--date", "2026-09-11"], cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("2026-09-W2 is a skipped week", result.stderr)
+        self.assertEqual(result.stdout, "")
+        command += ["--date", "2026-09-18", "--check-plan", self.plan]
+        # The skip takes precedence over the week before membership.
+        skipped = "history\t2026-08-W4\tmember-a\tskipped\tskipped_weeks=2026-08-26\n"
+        self.plan.write_text(self.clean_plan + skipped)
+        subprocess.run(command, cwd=self.root, text=True, capture_output=True, check=True)
+        for plan in (self.clean_plan + skipped.replace("skipped\t", "inactive\t"),
+                     self.clean_plan + skipped.replace("2026-08-W4", "2026-09-W1")):
+            with self.subTest(plan=plan):
+                self.plan.write_text(plan)
+                result = subprocess.run(command, cwd=self.root, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("skipped_weeks", result.stderr)
+
+    @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
+    def test_roster_rejects_invalid_skipped_weeks(self):
+        for manifest in [f'schema = 1\nskipped_weeks = {skips}\n[[members]]\nid = "ok"\norder = 1\n'
+                         for skips in ('"2026-09-07"', '["2026-02-29"]', '[17]', '[{ date = "2026-09-07" }]')] + [
+                         # A key below a member table belongs to that member, so it must not be ignored.
+                         'schema = 1\n[[members]]\nid = "ok"\norder = 1\nskipped_weeks = ["2026-09-04"]\n']:
+            with self.subTest(manifest=manifest):
+                self.local.write_text(manifest)
+                result = subprocess.run([sys.executable, self.repo / "scripts/admin-roster",
+                                         "--manifest", self.local, "--date", "2026-09-04"],
+                                        cwd=self.root, text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("skipped_weeks", result.stderr)
                 self.assertEqual(result.stdout, "")
 
     @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')

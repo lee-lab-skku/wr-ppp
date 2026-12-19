@@ -32,17 +32,18 @@ Fields after each record name have the following order:
 | `entry` | `order`, `id`, `display_name`, `required` or `optional`, `included` or `exception` or `missing` or `optional-missing`, source path or `-`, machine-readable reason code |
 | `candidate` | Member ID, `selected` or `rejected`, absolute path, reason code |
 | `issue` | `error` or `warning`, code, member ID or `-`, concise message |
-| `history` | Canonical week, member ID, state, evidence (verified manifest path, membership start date, or reason evidence is unavailable) |
+| `history` | Canonical week, member ID, state, evidence (verified manifest path, membership start date, configured skip, or reason evidence is unavailable) |
 
 Every `exception` or `missing` entry must have at least one issue naming that member; global issues such as `first-run` may be added separately.
 
 History records are an optional additive extension of `admin-wr-plan/v1`.
 Use [verified cumulative history](history.md#prepare-cumulative-history) for every prior week since tracking began, with one cell per target-week member.
-Historical states include the four entry states plus `unknown` and `inactive`.
-Use `inactive` only for history before a documented start week.
-It requires no review by itself.
+Historical states include the four entry states, `unknown`, and two states for weeks without a submission duty that require no review by themselves:
 
-The builder rejects duplicate member/week pairs, unknown member IDs, and current or future weeks; this week's row values come from the proposed entries.
+- **`inactive`**: Use only for history before a documented start week.
+- **`skipped`**: Use only for a configured [skipped week](../manager-manifest.md#skipping-weeks), and for every member in that week.
+
+The builder rejects duplicate member/week pairs, unknown member IDs, partially skipped weeks, and current or future weeks; this week's row values come from the proposed entries.
 The builder consumes explicit history without searching storage or making evidence judgments.
 Unknown states or absent member cells in a supplied week add a `history-unavailable` warning requiring draft review.
 Older plans without history remain buildable, but show only the current week; they do not establish that no earlier submissions exist.
@@ -81,6 +82,7 @@ Before relying on an entry, follow [history verification](history.md#verify-the-
 The first page replaces the current-only status list with the cumulative table, omitting report page counts and page ranges.
 Its cumulative table uses weeks as rows in descending order (this week first), and members as columns in manifest order.
 Highlight the target bundle week's entire row with a pale blue background, including when rebuilding an earlier week.
+A skipped week shows one `SKIPPED` cell spanning all member columns.
 
 The legend distinguishes `O` (included), `O*` (exception), `X` (required omission), `--` (optional omission), `N/A` (before membership), and `?` (unknown).
 Draft current-week cells describe proposed inclusion, while historical cells describe verified final records.

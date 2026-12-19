@@ -1,7 +1,7 @@
 # Administrator Manifest
 
 The manager manifest is human-managed configuration that defines the administrator's roster, reporting timezone, and authorized storage boundaries.
-This reference covers its location, required fields, reporting dates, and incomplete configuration.
+This reference covers its location, required fields, reporting dates, skipped weeks, and incomplete configuration.
 
 ## Resolve the Manifest Location
 
@@ -18,6 +18,7 @@ An existing but invalid or incomplete configured manifest must be diagnosed rath
 schema = 1
 storage_root = "/absolute/path/to/report-storage"
 timezone = "Asia/Seoul"
+skipped_weeks = ["2026-08-26"]
 
 [[members]]
 id = "member-a"
@@ -45,6 +46,8 @@ Every top-level field is required:
 | `timezone` | IANA timezone used to interpret the target date and filesystem times |
 | `members` | One or more member tables |
 
+The optional top-level `skipped_weeks` is described in [Skipping Weeks](#skipping-weeks).
+
 Every member requires these fields:
 
 | Field | Value or constraint |
@@ -71,6 +74,18 @@ In the example, member A reports through the week ending September 6 and member 
 If someone leaves on Monday with no report due that week, set the end to the preceding Sunday.
 Apply `required` only during membership.
 
+## Skipping Weeks
+
+List one `YYYY-MM-DD` date, in the reporting timezone, for each Monday-to-Sunday week in which the administrator did not run the rollup.
+Each date skips its entire week for every member, including members whose first week comes later.
+Skip only weeks without an approved bundle, such as a lab break, and list each such week separately.
+In the example, the week of August 24 to 30 was not run.
+Put `skipped_weeks` above the first `[[members]]` table, because TOML assigns a later key to the preceding member.
+
+A skipped week is not a missing submission or a gap in evidence.
+Later covers show it as one `SKIPPED` row, and it requires no review.
+A skipped target week cannot be built; remove its date first if that week must be bundled after all.
+
 ## Resolve the Target Roster
 
 Use the target report date for the whole run, including a rebuild.
@@ -81,12 +96,13 @@ scripts/admin-roster --manifest /absolute/path/to/manager-manifest.toml --date 2
 ```
 
 Require success before using its output.
-It checks IDs, order, and membership dates and prints one tab-separated row per eligible member in display order.
+It checks IDs, order, membership dates, and skipped weeks and prints one tab-separated row per eligible member in display order.
 Each row gives the ID, first week, and last week, with `-` for an open end.
 Check the remaining fields and storage boundaries separately.
-Without Python 3.11, resolve each date with the repository's `scripts/report-metadata.sh --date` and apply the same inclusive week rules.
+Without Python 3.11, resolve each date with the repository's `scripts/report-metadata.sh --date` and apply the same inclusive week and skip rules.
 
 If nobody is eligible, report the empty roster and stop before discovery or publication.
+If the target week is skipped, the helper fails without output; report the skip and stop the same way.
 Keep only eligible IDs for searches, plan entries, cover columns, and notifications.
 
 ## Authorized Search Roots

@@ -21,15 +21,32 @@ def week(date):
     return dict(line.split("\t") for line in result.stdout.splitlines())["week-label"]
 
 
+def skipped_weeks(data):
+    """Return the week labels of the manifest's optional skipped_weeks dates."""
+    dates = data.get("skipped_weeks", [])
+    if not isinstance(dates, list):
+        raise ValueError("skipped_weeks: expected a list of YYYY-MM-DD strings")
+    try:
+        return {week(date) for date in dates}
+    except (TypeError, ValueError, subprocess.CalledProcessError) as error:
+        raise ValueError(f"skipped_weeks: invalid date: {error}") from error
+
+
 def roster(manifest, date):
     target = week(date)
     data = tomllib.loads(manifest.read_text(encoding="utf-8-sig"))
     if type(data.get("schema")) is not int or data["schema"] != 1 or not data.get("members"):
         raise ValueError("Expected schema = 1 and at least one member")
+    skips = skipped_weeks(data)
+    if target in skips:
+        raise ValueError(f"{target} is a skipped week; remove it from skipped_weeks to build it")
     rows = {}
     ids = set()
     for member in data["members"]:
         mid, order = member["id"], member["order"]
+        if "skipped_weeks" in member:
+            # TOML assigns a key written below a member table to that member, where it would be ignored.
+            raise ValueError(f"{mid}: move skipped_weeks above the first [[members]] table")
         if not isinstance(mid, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", mid) or mid in ids:
             raise ValueError("Invalid or duplicate member ID")
         if type(order) is not int or order < 1 or order in rows:
@@ -43,12 +60,13 @@ def roster(manifest, date):
         except (ValueError, subprocess.CalledProcessError) as error:
             raise ValueError(f"{mid}: invalid membership dates: {error}") from error
         rows[order] = (mid, first, last)
-    return {mid: (first, last) for _, (mid, first, last) in sorted(rows.items())
-            if (not first or first <= target) and (not last or target <= last)}
+    members = {mid: (first, last) for _, (mid, first, last) in sorted(rows.items())
+               if (not first or first <= target) and (not last or target <= last)}
+    return members, skips
 
 
-def check_plan(path, members):
-    """Check membership only. The builder validates plan structure and sources."""
+def check_plan(path, members, skips):
+    """Check membership and skips only. The builder validates plan structure and sources."""
     entries = set()
     with path.open(encoding="utf-8") as stream:
         for number, line in enumerate(stream, 1):
@@ -63,8 +81,11 @@ def check_plan(path, members):
                 _, label, mid, state, _ = fields
                 if mid not in members:
                     raise ValueError(f"{path}:{number}: ineligible history member {mid}")
+                # A skip covers the whole week, so it takes precedence over membership dates.
+                if (state == "skipped") != (label in skips):
+                    raise ValueError(f"{path}:{number}: history conflicts with skipped_weeks for {mid}")
                 first, _ = members[mid]
-                if (state == "inactive") != (first is not None and label < first):
+                if label not in skips and (state == "inactive") != (first is not None and label < first):
                     raise ValueError(f"{path}:{number}: history conflicts with membership for {mid}")
     if entries != members.keys():
         raise ValueError(f"Plan differs from target roster: missing {sorted(members.keys() - entries)}, "
@@ -75,13 +96,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True, help="manager-manifest from admin-paths")
     parser.add_argument("--date", required=True, help="target date (YYYY-MM-DD)")
-    parser.add_argument("--check-plan", type=Path, help="check plan IDs and pre-membership history")
+    parser.add_argument("--check-plan", type=Path, help="check plan IDs, pre-membership history, and skipped weeks")
     args = parser.parse_args()
     try:
         # Validate the entire roster before emitting any discovery instructions.
-        members = roster(args.manifest, args.date)
+        members, skips = roster(args.manifest, args.date)
         if args.check_plan:
-            check_plan(args.check_plan, members)
+            check_plan(args.check_plan, members, skips)
         for mid, (first, last) in members.items():
             print(mid, first or "-", last or "-", sep="\t")
     except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:

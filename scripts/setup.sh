@@ -251,6 +251,8 @@ schema = 1
 timezone = "Asia/Seoul"
 
 # storage_root = "/absolute/path/to/report-storage"
+# Optional: one date in each whole reporting week that was not run.
+# skipped_weeks = ["2026-12-07"]
 
 # [[members]]
 # id = "stable-id"
