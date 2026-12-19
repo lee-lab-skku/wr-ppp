@@ -1,7 +1,7 @@
 # Administrator Manifest
 
 The manager manifest is human-managed configuration that defines the administrator's roster, reporting timezone, and authorized storage boundaries.
-This reference covers its location, required fields, reporting dates, skipped weeks, and incomplete configuration.
+This reference covers its location, required fields, reporting weeks, skipped weeks, and incomplete configuration.
 
 ## Resolve the Manifest Location
 
@@ -34,7 +34,7 @@ display_name = "구성원 나"
 order = 20
 required = true
 search_roots = ["member-b/current-period"]
-active_from = "2026-09-07"
+active_from = "2026-09-W2"
 ```
 
 Every top-level field is required:
@@ -58,33 +58,41 @@ Every member requires these fields:
 | `required` | Boolean |
 | `search_roots` | One or more paths relative to `storage_root` |
 
+Membership bounds and skipped weeks take week values in either of two forms:
+
+- **Dates**: A `YYYY-MM-DD` string in the reporting timezone selects the Monday-to-Sunday week containing it.
+- **Week labels**: A `YYYY-MM-Wn` string, such as `2026-12-W2`, selects the week with that label.
+  A week belongs to the month containing its Thursday, as [automatic report values](../../../docs/report-workflow.md#automatic-values) describe, so `W5` exists only in some months.
+
+Reject a date that does not exist and a label that no reporting week has.
+
 ## Joining and Leaving
 
 Use one stable ID per person and keep their table when they leave.
 Never reuse an ID for a replacement, even if the display name or folder matches.
-Set either or both optional dates as `YYYY-MM-DD` strings in the reporting timezone.
-Omitting a date leaves that end open, so existing members without dates remain eligible every week.
+Set either or both optional bounds as a [week value](#schema).
+Omitting a bound leaves that end open, so existing members without bounds remain eligible every week.
 
-- **`active_from`** sets the first reporting week, including the week containing that date.
-- **`active_until`** sets the last reporting week, including the week containing that date.
+- **`active_from`** sets the first reporting week, including the week containing that date or bearing that label.
+- **`active_until`** sets the last reporting week, including the week containing that date or bearing that label.
 
-Reject invalid dates and an end before the start.
-For each Monday-to-Sunday period, include a member if their date range overlaps any day of that period.
-In the example, member A reports through the week ending September 6 and member B starts the following week.
+Reject invalid values and an end before the start.
+For each Monday-to-Sunday period, include a member if their range overlaps any day of that period.
+In the example, member A reports through the week ending September 6 and member B starts the following week, `2026-09-W2`.
 If someone leaves on Monday with no report due that week, set the end to the preceding Sunday.
 Apply `required` only during membership.
 
 ## Skipping Weeks
 
-List one `YYYY-MM-DD` date, in the reporting timezone, for each Monday-to-Sunday week in which the administrator did not run the rollup.
-Each date skips its entire week for every member, including members whose first week comes later.
+List one [week value](#schema) for each Monday-to-Sunday week in which the administrator did not run the rollup.
+Each value skips its entire week for every member, including members whose first week comes later.
 Skip only weeks without an approved bundle, such as a lab break, and list each such week separately.
 In the example, the week of August 24 to 30 was not run.
 Put `skipped_weeks` above the first `[[members]]` table, because TOML assigns a later key to the preceding member.
 
 A skipped week is not a missing submission or a gap in evidence.
 Later covers show it as one `SKIPPED` row, and it requires no review.
-A skipped target week cannot be built; remove its date first if that week must be bundled after all.
+A skipped target week cannot be built; remove its value first if that week must be bundled after all.
 
 ## Resolve the Target Roster
 
@@ -96,10 +104,12 @@ scripts/admin-roster --manifest /absolute/path/to/manager-manifest.toml --date 2
 ```
 
 Require success before using its output.
-It checks IDs, order, membership dates, and skipped weeks and prints one tab-separated row per eligible member in display order.
+It checks IDs, order, membership bounds, and skipped weeks and prints one tab-separated row per eligible member in display order.
 Each row gives the ID, first week, and last week, with `-` for an open end.
 Check the remaining fields and storage boundaries separately.
-Without Python 3.11, resolve each date with the repository's `scripts/report-metadata.sh --date` and apply the same inclusive week and skip rules.
+
+Without Python 3.11, resolve each date with the repository's `scripts/report-metadata.sh --date` and confirm each label against a date in its week.
+Then apply the same inclusive week and skip rules.
 
 If nobody is eligible, report the empty roster and stop before discovery or publication.
 If the target week is skipped, the helper fails without output; report the skip and stop the same way.

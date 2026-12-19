@@ -379,6 +379,29 @@ order = 20
             self.assertEqual(result.stdout.splitlines(), expected)
 
     @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
+    def test_week_labels_bound_membership_and_skipped_weeks(self):
+        self.local.write_text('schema = 1\nskipped_weeks = ["2027-01-W2"]\n'
+                              '[[members]]\nid = "new"\norder = 10\nactive_from = "2027-01-W1"\n'
+                              '[[members]]\nid = "old"\norder = 20\nactive_from = "2026-12-W5"\nactive_until = "2026-12-30"\n')
+        def roster(day):
+            return subprocess.run([sys.executable, self.repo / "scripts/admin-roster",
+                                   "--manifest", self.local, "--date", day],
+                                  cwd=self.root, text=True, capture_output=True)
+        # 2026-12-W5 runs from December 28 to January 3, so the date bound ends in that week.
+        self.assertEqual(roster("2027-01-03").stdout.splitlines(), ["old\t2026-12-W5\t2026-12-W5"])
+        self.assertEqual(roster("2027-01-04").stdout.splitlines(), ["new\t2027-01-W1\t-"])
+        self.assertIn("2027-01-W2 is a skipped week", roster("2027-01-11").stderr)
+        # November 2026 has four Thursdays, so it has no fifth reporting week.
+        for bounds in ('active_from = "2026-11-W5"', 'active_from = "2026-12-W6"',
+                       'active_from = "2027-01-W1"\nactive_until = "2026-12-31"'):
+            with self.subTest(bounds=bounds):
+                self.local.write_text('schema = 1\n[[members]]\nid = "bad"\norder = 1\n' + bounds + '\n')
+                result = roster("2027-01-04")
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("bad", result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
     def test_check_plan_rejects_departed_members_and_wrong_history(self):
         self.local.write_text('schema = 1\n[[members]]\nid = "member-a"\norder = 10\nactive_from = "2026-09-01"\n'
                               '[[members]]\nid = "old"\norder = 20\nactive_until = "2026-08-30"\n')
@@ -426,7 +449,8 @@ order = 20
     @unittest.skipIf(sys.version_info < (3, 11), 'Optional roster helper needs tomllib')
     def test_roster_rejects_invalid_skipped_weeks(self):
         for manifest in [f'schema = 1\nskipped_weeks = {skips}\n[[members]]\nid = "ok"\norder = 1\n'
-                         for skips in ('"2026-09-07"', '["2026-02-29"]', '[17]', '[{ date = "2026-09-07" }]')] + [
+                         for skips in ('"2026-09-07"', '["2026-02-29"]', '[17]', '[{ date = "2026-09-07" }]',
+                                       '["2026-02-W5"]')] + [
                          # A key below a member table belongs to that member, so it must not be ignored.
                          'schema = 1\n[[members]]\nid = "ok"\norder = 1\nskipped_weeks = ["2026-09-04"]\n']:
             with self.subTest(manifest=manifest):

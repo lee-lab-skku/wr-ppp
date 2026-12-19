@@ -2,6 +2,7 @@
 """Resolve reporting weeks for a roster without accessing member storage."""
 
 import argparse
+import calendar
 from functools import cache
 from pathlib import Path
 import re
@@ -21,15 +22,33 @@ def week(date):
     return dict(line.split("\t") for line in result.stdout.splitlines())["week-label"]
 
 
+@cache
+def bound(value):
+    """Return the week label of a YYYY-MM-DD date or a YYYY-MM-Wn week label."""
+    match = isinstance(value, str) and re.fullmatch(r"([0-9]{4})-(0[1-9]|1[0-2])-W([1-5])", value)
+    if not match:
+        if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            return week(value)
+        raise ValueError("Expected a YYYY-MM-DD date or a YYYY-MM-Wn week label")
+    # report-metadata.sh owns the labeling rule, so accept a label only if one of
+    # the days that could hold its week's Thursday resolves to it.
+    year, month, number = map(int, match.groups())
+    last_day = calendar.monthrange(year, month)[1]
+    for day in range(7 * number - 6, min(7 * number, last_day) + 1):
+        if week(f"{year:04d}-{month:02d}-{day:02d}") == value:
+            return value
+    raise ValueError(f"No reporting week is labeled {value}")
+
+
 def skipped_weeks(data):
-    """Return the week labels of the manifest's optional skipped_weeks dates."""
+    """Return the week labels of the manifest's optional skipped_weeks values."""
     dates = data.get("skipped_weeks", [])
     if not isinstance(dates, list):
-        raise ValueError("skipped_weeks: expected a list of YYYY-MM-DD strings")
+        raise ValueError("skipped_weeks: expected a list of dates or week labels")
     try:
-        return {week(date) for date in dates}
+        return {bound(value) for value in dates}
     except (TypeError, ValueError, subprocess.CalledProcessError) as error:
-        raise ValueError(f"skipped_weeks: invalid date: {error}") from error
+        raise ValueError(f"skipped_weeks: invalid value: {error}") from error
 
 
 def roster(manifest, date):
@@ -53,11 +72,13 @@ def roster(manifest, date):
             raise ValueError(f"{mid}: invalid or duplicate order")
         ids.add(mid)
         try:
-            first = week(member["active_from"]) if "active_from" in member else None
-            last = week(member["active_until"]) if "active_until" in member else None
-            if first and last and member["active_from"] > member["active_until"]:
+            start, end = member.get("active_from"), member.get("active_until")
+            first = bound(start) if start is not None else None
+            last = bound(end) if end is not None else None
+            # Labels compare as whole weeks, but two dates within one week can still be reversed.
+            if first and last and (first > last or "-W" not in start + end and start > end):
                 raise ValueError("active_until precedes active_from")
-        except (ValueError, subprocess.CalledProcessError) as error:
+        except (TypeError, ValueError, subprocess.CalledProcessError) as error:
             raise ValueError(f"{mid}: invalid membership dates: {error}") from error
         rows[order] = (mid, first, last)
     members = {mid: (first, last) for _, (mid, first, last) in sorted(rows.items())
