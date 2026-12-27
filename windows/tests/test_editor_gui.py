@@ -74,6 +74,49 @@ class EditorGuiTests(unittest.TestCase):
         self.app.save_report()
         self.assertEqual(json.loads(self.app.form_file.read_text(encoding='utf-8'))['title'], 'Second')
 
+    def test_a4_input_waiting_in_bridge_is_included_in_save(self):
+        preview = self.app.preview
+        preview.host.inbox.put(json.dumps({'type': 'edit', 'document': preview.document,
+                                           'field': 'progress', 'before': '', 'value': '  **결과**\n'}))
+        source = self.app.save_report()
+        self.assertEqual(json.loads(self.app.form_file.read_text(encoding='utf-8'))['Progress'], '  **결과**\n')
+        self.assertIn(r'\textbf{결과}', source.read_text(encoding='utf-8'))
+
+    def test_a4_edits_do_not_overwrite_newer_form_input_or_another_document(self):
+        preview = self.app.preview
+        edit = {'type': 'edit', 'document': preview.document, 'field': 'title',
+                'before': 'Original', 'value': 'Delayed'}
+        self.app.fields['title'].set('Newer')
+        preview._receive(edit)
+        self.assertEqual(self.app.fields['title'].get(), 'Newer')
+        self.app.fields['title'].set('Original')
+        preview.reset_document()
+        preview._receive(edit)
+        self.assertEqual(self.app.fields['title'].get(), 'Original')
+        self.app.source = self.directory / 'main.tex'
+        preview._receive({**edit, 'document': preview.document})
+        self.assertEqual(self.app.fields['title'].get(), 'Original')
+
+    def test_old_layout_does_not_reorder_replaced_figures(self):
+        preview = self.app.preview
+        self.app.figures = [{'file': 'figures/a.png', 'id': 'first', 'caption': '원본'},
+                            {'file': 'figures/b.png', 'id': 'second', 'caption': '설명'}]
+        preview.rendered_figures[1] = deepcopy(self.app.figures)
+        layout = {'type': 'layout', 'document': preview.document, 'revision': 1,
+                  'layout': [{'position': 'after_abstract', 'indices': [1, 0], 'heightMm': 35}]}
+        self.app.figures[0]['caption'] = '변경됨'
+        preview._receive(layout)
+        self.assertEqual([f['id'] for f in self.app.figures], ['first', 'second'])
+        self.assertFalse(preview.undo_layouts)
+        preview.rendered_figures[2] = deepcopy(self.app.figures)
+        preview._receive({**layout, 'revision': 2})
+        self.assertEqual([f['id'] for f in self.app.figures], ['second', 'first'])
+        self.assertEqual(self.app.figures[1]['caption'], '변경됨')
+        self.app.save_report()
+        self.assertIn(r'\ReportFigurePair{figures/b.png}', self.app.form_file.with_suffix('.tex').read_text(encoding='utf-8'))
+        preview.reset_document()
+        self.assertFalse(preview.undo_layouts)
+
 
 if __name__ == '__main__':
     unittest.main()

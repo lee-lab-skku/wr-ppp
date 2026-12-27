@@ -73,7 +73,9 @@ def collect_runtime(output, scripts, python_root=None, distributions=None, binar
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     python_root = Path(python_root or sys.base_prefix)
-    distributions = distributions or {name: metadata.distribution(name) for name in ('pypdf', 'pyinstaller')}
+    distributions = distributions or {name: metadata.distribution(name) for name in (
+        'pypdf', 'pyinstaller', 'dotnet-WebView2.WinForms', 'pythonnet', 'clr_loader', 'cffi', 'pycparser'
+    )}
     files, components, toc = {}, {}, []
 
     def copy(source, name):

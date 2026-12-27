@@ -1,9 +1,31 @@
-<title>PPP 실시간 초안</title>
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시각 편집기 · Weekly Report</title>
+<script>
+  if (window.__WR_PREVIEW__ === true) document.documentElement.classList.add('native-preview');
+</script>
 <style>
+  /* Editor chrome adapted from VIA-UI's Web preset (tom20250714/VIA-UI, f08d789).
+     Keep the report itself and the pagination rulers on the print stylesheet's scale. */
   :root{
-    --bg:#eef0f3; --toolbar-bg:#ffffff; --toolbar-text:#1a1d21;
-    --toolbar-border:#dde1e6; --muted:#6b7280;
-    --toast-bg:#1a1d21; --toast-text:#ffffff; --accent:#26466e;
+    color-scheme:light dark;
+    --bg:#eef1f8; --surface:#fff; --surface-2:#f6f8fc; --line:#e1e6ef; --line-strong:#b9c2d6;
+    --ink:#152036; --muted:#64708a; --faint:#9aa4b8;
+    --accent:#4a55e8; --accent-soft:#eceefe; --accent-ink:#2d36a8; --accent-focus:#c9cdfb;
+    --ok:#16833b; --ok-soft:#e5f5ea; --warn-ink:#7a4a00; --warn-soft:#fff3dc;
+    --bad:#b3263e; --bad-soft:#fdecee;
+    --grad-brand:linear-gradient(135deg,#2878e8,#7024e8);
+    --grad-hover:linear-gradient(135deg,#42a5f5,#7c4dff);
+    --grad-active:linear-gradient(135deg,#1b5eaa,#4527a0);
+    --radius-lg:16px; --radius-md:12px; --radius-sm:10px;
+    --shadow-card:0 2px 10px rgba(21,32,54,.06);
+    --shadow-primary:0 4px 12px rgba(74,85,232,.30);
+    --font-ui:Inter,"Noto Sans KR","Noto Sans CJK KR","Segoe UI","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif;
+    --font-mono:"JetBrains Mono","Cascadia Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+    --gutter:20px;
     /* --- true-scale model of the A4 page -------------------------------------
        --content-w is the printable text column (210mm sheet - 18mm side margins
        = 174mm) in screen px. Sheet size, margins, every font size and every
@@ -13,61 +35,117 @@
     --mm:calc(var(--content-w) / 174);          /* 1mm in px  */
     --pt:calc(var(--content-w) * 0.35278 / 174); /* 1pt in px (1pt = 0.35278mm) */
   }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg:#17181a; --toolbar-bg:#232527; --toolbar-text:#e9eaec;
-      --toolbar-border:#35373b; --muted:#9aa0a8;
-      --toast-bg:#e9eaec; --toast-text:#17181a;
+  :root[data-theme="light"]{color-scheme:light;}
+  :root[data-theme="dark"]{color-scheme:dark;}
+  @supports (color:light-dark(black,white)){
+    :root{
+      --bg:light-dark(#eef1f8,#101728); --surface:light-dark(#fff,#1b2438);
+      --surface-2:light-dark(#f6f8fc,#222e46); --line:light-dark(#e1e6ef,#34405a);
+      --line-strong:light-dark(#b9c2d6,#546584); --ink:light-dark(#152036,#f1f5fe);
+      --muted:light-dark(#64708a,#b4c0d9); --faint:light-dark(#9aa4b8,#899abc);
+      --accent:light-dark(#4a55e8,#adb6ff); --accent-soft:light-dark(#eceefe,#30396a);
+      --accent-ink:light-dark(#2d36a8,#c9cdfb); --accent-focus:light-dark(#c9cdfb,#646fda);
+      --ok:light-dark(#16833b,#83e5a4); --ok-soft:light-dark(#e5f5ea,#173c33);
+      --warn-ink:light-dark(#7a4a00,#ffd482); --warn-soft:light-dark(#fff3dc,#49371f);
+      --bad:light-dark(#b3263e,#ffa5b4); --bad-soft:light-dark(#fdecee,#512735);
     }
   }
-  :root[data-theme="dark"]{
-    --bg:#17181a; --toolbar-bg:#232527; --toolbar-text:#e9eaec;
-    --toolbar-border:#35373b; --muted:#9aa0a8;
-    --toast-bg:#e9eaec; --toast-text:#17181a;
-  }
   *{box-sizing:border-box;}
-  body{background:var(--bg);margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
-
+  [hidden]{display:none!important;}
+  body{
+    margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;
+    background:var(--bg);color:var(--ink);font:14px var(--font-ui);
+  }
+  button,summary{cursor:pointer;}
+  button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .icon{
+    width:18px;height:18px;flex:none;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  }
   .toolbar{
-    position:sticky;top:0;z-index:20;background:var(--toolbar-bg);color:var(--toolbar-text);
-    border-bottom:1px solid var(--toolbar-border);padding:8px 14px;
-    display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;
+    display:flex;align-items:center;gap:12px;flex:none;padding:10px 24px;
+    background:var(--surface);border-bottom:1px solid var(--line);white-space:nowrap;
   }
-  .toolbar .note{color:var(--muted);flex:1;min-width:240px;}
-  .toolbar button{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;}
-  .toolbar button:hover{opacity:.9;}
-  #lastSaved{color:var(--muted);font-size:11px;white-space:nowrap;}
-  #lastSaved.dirty{color:#c0392b;font-weight:700;}
-  #warnBanner{
-    background:#fff6e0;color:#7a5b00;border:1px solid #f0d68a;border-radius:6px;
-    padding:5px 10px;font-size:11.5px;
+  .brand{display:flex;gap:12px;align-items:center;margin-right:16px;}
+  .brand-icon{
+    display:grid;place-items:center;width:44px;height:44px;border-radius:var(--radius-md);
+    background:var(--accent-soft);color:var(--accent);
   }
-  #warnBanner[hidden]{display:none;}
+  .brand-icon .icon{width:24px;height:24px;}
+  .brand small{display:block;letter-spacing:.06em;font-weight:700;font-size:11px;color:var(--muted);}
+  .brand h1{font-size:17px;line-height:1.25;margin:2px 0 0;}
+  .toolbar button,.help button{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;
+    font:700 14px/20px var(--font-ui);background:var(--surface);color:var(--ink);
+    border:1px solid var(--line);border-radius:var(--radius-sm);
+  }
+  .toolbar button:hover,.help button:hover{background:var(--surface-2);}
+  .viewtoggle{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);}
+  .viewtoggle button{padding:6px 14px;color:var(--muted);background:none;border:0;border-radius:8px;font-size:13px;}
+  .viewtoggle button:hover{color:var(--ink);}
+  .viewtoggle button.active{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px rgba(21,32,54,.14);}
+  #helpBtn{margin-left:auto;color:var(--muted);font-size:13px;}
+  #lastSaved{
+    display:flex;gap:7px;align-items:center;border-radius:999px;padding:7px 12px;
+    color:var(--ok);background:var(--ok-soft);font-size:12px;font-weight:700;
+  }
+  #lastSaved::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:currentColor;}
+  #lastSaved.dirty,#warnBanner{background:var(--warn-soft);color:var(--warn-ink);}
+  #warnBanner{padding:8px 16px;text-align:center;font-size:13px;font-weight:700;}
+  #saveBtn{background:var(--grad-brand);border:none;box-shadow:var(--shadow-primary);color:#fff;padding:10px 20px;}
+  #saveBtn:hover{background:var(--grad-hover);}
+  #saveBtn:active{background:var(--grad-active);}
 
-  /* palette sits immediately beside the sheet, and the pair is centred together */
-  .layout{display:flex;gap:16px;padding:16px;align-items:flex-start;justify-content:center;}
-
+  /* The tool palette and sheet scroll independently. Keep the A4 geometry at all widths. */
+  .layout{display:flex;flex:1;min-height:0;justify-content:center;padding-left:var(--gutter);}
+  .workspace{
+    flex:0 1 calc(var(--mm) * 210 + var(--gutter) * 2 + 16px);min-width:0;
+    padding:var(--gutter);overflow:auto;scrollbar-gutter:stable;
+  }
+  #preservedSource,.palette,.help{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius-lg);box-shadow:var(--shadow-card);
+  }
+  #preservedSource{margin-bottom:16px;}
+  #preservedSource summary{font-size:13px;font-weight:700;color:var(--accent-ink);padding:13px 18px;}
+  #preservedSource pre{
+    border-top:1px solid var(--line);margin:0;padding:14px 18px;
+    overflow:auto;max-height:40vh;font:12px/1.65 var(--font-mono);overflow-wrap:anywhere;
+  }
   .palette{
-    position:sticky;top:52px;width:150px;flex:none;background:var(--toolbar-bg);color:var(--toolbar-text);
-    border:1px solid var(--toolbar-border);border-radius:8px;padding:10px;font-size:11.5px;
+    align-self:flex-start;flex:none;width:214px;margin-top:var(--gutter);
+    max-height:calc(100% - var(--gutter) * 2);overflow:auto;
   }
-  .palette h4{margin:0 0 6px;font-size:11.5px;color:var(--muted);font-weight:700;}
+  .palette h2{
+    display:flex;align-items:center;gap:8px;padding:13px 16px;margin:0;
+    font-size:14px;border-bottom:1px solid var(--line);
+  }
+  .palette .icon{color:var(--accent);}
+  .pal-group{padding:0 12px;display:flex;flex-direction:column;gap:6px;}
+  .pal-head{margin:14px 3px 1px;font-size:12px;font-weight:700;color:var(--muted);}
   .pal-item{
-    border:1.5px dashed #9aa6b5;border-radius:6px;padding:8px 6px;margin-bottom:8px;
-    text-align:center;cursor:grab;background:rgba(38,70,110,.06);color:var(--toolbar-text);
-    touch-action:none;user-select:none;
+    display:flex;align-items:center;gap:10px;padding:7px 9px;cursor:grab;
+    font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:var(--radius-sm);
+    user-select:none;touch-action:none;
   }
-  .pal-head{color:var(--muted);font-size:10px;font-weight:700;margin:8px 0 4px;}
-  .pal-head:first-of-type{margin-top:0;}
-  .pal-sub{font-size:10px;color:var(--muted);}
-  .pal-hint{color:var(--muted);line-height:1.5;margin-top:6px;}
-
-  .pages{display:flex;flex-direction:column;align-items:center;gap:18px;}
+  .pal-item .icon{width:30px;height:30px;padding:6px;background:var(--accent-soft);border-radius:8px;}
+  .pal-item::after{
+    content:"";margin-left:auto;flex:none;width:10px;height:15px;
+    background:radial-gradient(circle,currentColor 1px,transparent 1.5px) 0 0/5px 5px;color:var(--faint);
+  }
+  .pal-item:hover{background:var(--surface-2);border-color:var(--accent-focus);}
+  .pal-item:active{background:var(--accent-soft);cursor:grabbing;}
+  .pal-hint{
+    margin:14px 12px;padding:10px 12px;color:var(--accent-ink);background:var(--accent-soft);
+    border-radius:var(--radius-sm);font-size:12px;line-height:1.5;word-break:keep-all;
+  }
+  .pages{display:flex;flex-direction:column;align-items:center;gap:18px;min-width:calc(var(--mm) * 210);}
+  .page,#measure-plain,#measure-box{color-scheme:light;}
   .page{                                    /* A4: 210 x 297mm, 18mm sides, 15mm top/bottom */
     width:calc(var(--mm) * 210);min-height:calc(var(--mm) * 297);
     padding:calc(var(--mm) * 15) calc(var(--mm) * 18);
     background:#ffffff;color:#111318;
-    box-shadow:0 1px 3px rgba(0,0,0,.15),0 8px 24px rgba(0,0,0,.12);
+    box-shadow:0 1px 3px rgba(21,32,54,.1),0 8px 24px rgba(21,32,54,.1);
     border-radius:2px;
     font-family:Georgia,"Nanum Myeongjo","Times New Roman",serif;
     font-size:calc(var(--pt) * 10);line-height:1.2;  /* 10pt/12pt, as documentclass[10pt] */
@@ -104,18 +182,18 @@
   .drag-handle{
     display:inline-flex;align-items:center;justify-content:center;flex:none;
     width:24px;height:24px;margin-right:7px;border-radius:6px;
-    background:#c9d4e2;color:#1c3a5e;font-size:16px;font-weight:700;
+    background:var(--accent-soft);color:var(--accent);font-size:16px;font-weight:700;
     cursor:grab;user-select:none;touch-action:none;
   }
-  .drag-handle:hover{background:#26466e;color:#fff;}
+  .drag-handle:hover{background:var(--accent);color:#fff;}
   .drag-handle:active{cursor:grabbing;}
 
   .blk-del{           /* inline-flex, or width/height would be ignored on a bare span */
     display:inline-flex;align-items:center;justify-content:center;flex:none;
-    width:20px;height:20px;border-radius:50%;background:#c0392b;color:#fff;
+    width:20px;height:20px;border-radius:50%;background:var(--bad-soft);color:var(--bad);
     font-size:14px;line-height:1;cursor:pointer;margin-left:6px;
   }
-  .blk-del:hover{background:#992d22;}
+  .blk-del:hover{background:var(--bad);color:#fff;}
 
   /* \ReportSubsection: \bfseries\large, 2mm before / 0.5mm after */
   .subsec-block{position:relative;margin:calc(var(--mm)*2) 0 0;}
@@ -148,14 +226,16 @@
     background:rgba(255,255,255,.92);color:#8b95a1;font-size:10.5px;cursor:pointer;font-family:inherit;
     opacity:0;transition:opacity .12s;
   }
-  .subsec-block:hover .add-sub-btn{opacity:1;}
-  .add-sub-btn:hover{background:#eef4fa;color:#26466e;border-color:#9aa6b5;}
+  .subsec-block:hover .add-sub-btn,.add-sub-btn:focus-visible{opacity:1;}
+  .add-sub-btn:hover{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent);}
 
-  [data-editable]:hover{outline:1px dashed #9aa6b5;cursor:text;}
+  [data-editable]:hover{outline:1px dashed var(--accent);cursor:text;}
   textarea.edit-src{
-    width:100%;min-height:60px;font-family:"SFMono-Regular",Consolas,monospace;font-size:12.5px;
-    border:1.5px solid #26466e;border-radius:4px;padding:6px;resize:none;overflow:hidden;
+    width:100%;min-height:60px;font-family:var(--font-mono);font-size:12.5px;
+    color:var(--ink);background:var(--surface-2);border:1.5px solid var(--line-strong);
+    border-radius:8px;padding:6px;resize:none;overflow:hidden;
   }
+  textarea.edit-src:focus{outline:2px solid var(--accent-focus);border-color:var(--accent);background:#fff;}
 
   /* \ReportTable is \small on a 0.96\linewidth tabularx with booktabs rules */
   table.rpt-table{width:96%;margin:calc(var(--mm)*2) auto;border-collapse:collapse;font-size:calc(var(--pt)*9);}
@@ -178,14 +258,14 @@
   .fig-one.has-image{border:none;padding:0;background:transparent;}
   .fig-img{max-width:100%;max-height:100%;object-fit:contain;} /* == keepaspectratio */
   .fig-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;}
-  .fig-one.drop-hot{outline:2px dashed #26466e;outline-offset:-3px;background:#eef4fa;}
+  .fig-one.drop-hot{outline:2px dashed var(--accent);outline-offset:-3px;background:var(--accent-soft);}
   .fig-tools{position:absolute;left:4px;bottom:4px;display:flex;gap:4px;opacity:0;transition:opacity .12s;}
-  .fig-one:hover .fig-tools{opacity:1;}
+  .fig-one:hover .fig-tools,.fig-tools:focus-within{opacity:1;}
   .fig-btn{
-    border:1px solid #9aa6b5;border-radius:4px;background:rgba(255,255,255,.92);
-    color:#26466e;font-size:10px;font-family:inherit;padding:2px 6px;cursor:pointer;
+    border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);
+    color:var(--accent-ink);font:700 11px var(--font-ui);padding:4px 8px;
   }
-  .fig-btn:hover{background:#26466e;color:#fff;border-color:#26466e;}
+  .fig-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);}
   .fig-info{position:absolute;left:4px;top:4px;font-size:10px;color:#667;background:rgba(255,255,255,.85);padding:1px 4px;border-radius:3px;}
   .fig-path-row{position:absolute;right:4px;bottom:4px;opacity:0;transition:opacity .12s;max-width:70%;}
   .fig-one:hover .fig-path-row{opacity:1;}
@@ -199,8 +279,8 @@
   .merge-zone{position:absolute;top:0;bottom:0;width:50%;pointer-events:none;z-index:3;}
   .merge-left{left:0;} .merge-right{right:0;}
   body.dragging-block .merge-zone.hot{
-    background:rgba(38,70,110,.16);
-    border:2px dashed #26466e;border-radius:5px;
+    background:rgba(74,85,232,.16);
+    border:2px dashed var(--accent);border-radius:8px;
   }
   .fig-cap{display:block;font-size:calc(var(--pt)*10);color:#111;text-align:center;margin-top:calc(var(--mm)*1.5);}
   .cap-num{font-weight:400;}
@@ -212,27 +292,19 @@
   }
   textarea.edit-src.oneline{min-height:26px;flex:1 1 auto;width:100%;min-width:0;}
 
-  .viewtoggle{display:flex;border:1px solid var(--toolbar-border);border-radius:6px;overflow:hidden;}
-  .viewtoggle button{
-    background:var(--toolbar-bg);color:var(--toolbar-text);border:none;padding:5px 9px;
-    font-size:11px;cursor:pointer;border-right:1px solid var(--toolbar-border);
-  }
-  .viewtoggle button:last-child{border-right:none;}
-  .viewtoggle button.active{background:var(--accent);color:#fff;font-weight:700;}
-
   /* insertion lines are drag-time affordances only — invisible while just reading/editing */
   .gap{position:relative;height:calc(var(--mm)*1.2);margin:0;}
   .gap .strip{position:absolute;left:0;right:0;top:50%;margin-top:-1px;border-top:1.5px dashed transparent;}
   body.dragging-block .gap .strip{border-top-color:#c7cdd6;}
-  body.dragging-block .gap.over .strip{border-top:2.5px solid #26466e;}
+  body.dragging-block .gap.over .strip{border-top:2.5px solid var(--accent);}
   body.dragging-block .gap.home .strip{border-top:2.5px dotted #aab3bd;} /* "stays here" */
   .drag-ghost.at-home{background:#8b95a1;}
   body.dragging-block{cursor:grabbing;user-select:none;}
   .drag-ghost{
     position:fixed;z-index:100;pointer-events:none;transform:translate(10px,10px);
-    background:#26466e;color:#fff;padding:4px 10px;border-radius:6px;opacity:.93;
-    font-size:11.5px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    box-shadow:0 4px 12px rgba(0,0,0,.3);
+    background:var(--grad-brand);color:#fff;padding:7px 12px;border-radius:var(--radius-sm);
+    font-size:12px;font-weight:700;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    box-shadow:var(--shadow-primary);
   }
   .pagebreak-marker{
     display:flex;align-items:center;gap:6px;margin:8px 0;
@@ -242,8 +314,24 @@
   .pagebreak-marker .pb-label{white-space:nowrap;}
 
   #toast{
-    position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-text);
-    padding:9px 16px;border-radius:8px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:50;
+    position:fixed;top:78px;right:18px;z-index:50;max-width:min(360px,calc(100% - 36px));
+    background:var(--surface);border-left:4px solid var(--bad);border-radius:var(--radius-md);
+    padding:15px 18px;font-size:13px;line-height:1.5;overflow-wrap:anywhere;
+    box-shadow:0 12px 32px rgba(21,32,54,.18);
+  }
+  #toast.success{border-left-color:var(--ok);}
+  .help{width:min(480px,calc(100% - 32px));padding:22px;color:var(--ink);box-shadow:0 20px 60px rgba(21,32,54,.25);}
+  .help::backdrop{background:rgba(21,32,54,.35);backdrop-filter:blur(2px);}
+  .help form{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .help h2{font-size:17px;margin:0;}
+  .help h3{font-size:14px;margin:20px 0 8px;}
+  .help button{padding:8px;}
+  .help p{font-size:13px;color:var(--muted);line-height:1.6;word-break:keep-all;margin:8px 0;}
+  .help dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:8px;font-size:13px;align-items:center;}
+  .help dd{margin:0;text-align:right;}
+  .help kbd{
+    display:inline-block;white-space:nowrap;background:var(--surface-2);color:var(--muted);
+    border:1px solid var(--line);border-radius:6px;padding:3px 7px;font:12px var(--font-mono);
   }
   #measure-plain,#measure-box{position:absolute;left:-9999px;top:0;visibility:hidden;}
   /* rulers must match the real containers exactly, or pagination misjudges heights */
@@ -251,6 +339,146 @@
     font-family:Georgia,"Nanum Myeongjo","Times New Roman",serif;font-size:calc(var(--pt)*10);line-height:1.2;}
   #measure-box{width:calc(var(--content-w) - var(--mm)*6 - var(--pt)*1.6); /* minus 3mm padding + 0.8pt border each side */
     font-family:Georgia,"Nanum Myeongjo","Times New Roman",serif;font-size:calc(var(--pt)*10);line-height:1.2;}
+  @media screen and (max-width:1310px){
+    :root{--gutter:12px;}
+    .palette{width:clamp(176px,calc(100vw - 1070px),214px);}
+    .pal-item{gap:7px;padding:6px 7px;}
+  }
+  @media screen and (max-width:1245px){
+    .layout{flex-direction:column;padding:0;}
+    .workspace{flex:1;min-height:0;}
+    .palette{
+      align-self:stretch;display:flex;align-items:center;justify-content:center;gap:8px;
+      margin:var(--gutter) var(--gutter) 0;padding:8px;width:auto;max-height:none;flex-wrap:wrap;
+    }
+    .palette h2{border:0;padding:0 12px 0 0;}
+    .pal-group{display:contents;}
+    .pal-head,.pal-hint,.pal-item::after{display:none;}
+    .pal-item{padding:5px 10px 5px 6px;white-space:nowrap;}
+    .pal-item .icon{width:26px;height:26px;padding:5px;}
+  }
+  @media screen and (max-width:960px){
+    .toolbar{padding:10px 14px;gap:8px;}
+    .brand{margin:0;}
+    #helpBtn{padding:9px;}
+    #helpBtn span,.palette h2,.viewtoggle .icon{display:none;}
+    .pal-item{padding:4px 7px;gap:5px;font-size:12px;}
+    .palette{gap:5px;}
+  }
+  @media screen and (max-width:795px){
+    :root{--gutter:8px;}
+    .toolbar{display:grid;grid-template-columns:1fr auto auto;padding:8px 12px;}
+    .brand{gap:8px;}
+    .brand-icon{width:36px;height:36px;}
+    .brand h1{font-size:15px;}
+    .brand small{font-size:10px;}
+    #saveBtn{padding:8px 14px;justify-self:end;}
+    .viewtoggle{grid-area:2 / 1;justify-self:start;}
+    .viewtoggle button{padding:4px 10px;}
+    #lastSaved{grid-area:2 / 1 / 3 / -1;justify-self:end;max-width:calc(100% - 154px);white-space:normal;word-break:keep-all;}
+    .pal-item{flex:1 0 auto;justify-content:center;}
+    #toast{top:auto;bottom:16px;}
+  }
+  @media screen and (max-width:640px){
+    #lastSaved{font-size:11px;max-width:calc(100% - 142px);}
+    .viewtoggle button{padding:4px 8px;}
+    .palette{padding:6px;}
+    .pal-item{flex-basis:22%;padding:6px 2px;}
+    .pal-item .icon{padding:0;width:15px;height:15px;background:none;}
+  }
+  @media screen and (max-width:420px){
+    .pal-item .icon{display:none;}
+    .pal-item{padding:8px 0;}
+    .help{padding:14px;}
+    .help dl{font-size:12px;}
+    .help kbd{font-size:11px;padding:3px 4px;}
+  }
+  /* The Windows A4 surface shares its document and toolbar with Tk.
+     Scale the sheets after layout, leaving the pagination rulers unscaled. */
+  .native-preview{color-scheme:light;--gutter:12px;--grip-px:1px;}
+  /* Match the native window without tinting paper, figures or print rulers. */
+  .native-preview[data-theme="dark"]{--bg:#101522;scrollbar-color:#546584 var(--bg);}
+  .native-preview[data-theme="dark"] .a4-editor{
+    --surface:#1b2233;--surface-2:#141b2a;--line:#303c54;--ink:#edf1fc;--muted:#aab6d0;
+    --accent:#a8afff;--accent-ink:#c9cdfb;box-shadow:0 6px 20px rgba(0,0,0,.4);
+  }
+  .native-preview .toolbar,.native-preview .palette,.native-preview #warnBanner,
+  .native-preview #preservedSource{display:none;}
+  .native-preview .layout{padding:0;}
+  .native-preview .workspace{flex:1;outline:none;overflow-anchor:none;}
+  .native-preview .sheet-space{margin:auto;overflow:clip;overflow-clip-margin:10px;}
+  .native-preview .pages{width:calc(var(--mm) * 210);transform-origin:top left;}
+  .native-preview .page,.native-preview #measure-plain,.native-preview #measure-box{overflow-wrap:anywhere;}
+  .native-preview .native-form :is([data-section],.fig-col){cursor:pointer;}
+  .native-preview .native-form :is([data-section],.fig-col):hover{outline:2px solid var(--accent-focus);outline-offset:3px;}
+  .native-preview [data-section].current{outline:3px solid var(--accent-focus);outline-offset:3px;}
+  .native-preview .native-form [data-write]{cursor:text;}
+  .native-preview .native-form [data-write]:hover{outline:2px dashed var(--accent);outline-offset:2px;}
+  .native-preview .native-form .box-body-slice{min-height:calc(var(--mm)*4);}
+  /* Outside the scaled sheets so even a narrow split has a legible editor.
+     A fresh pagination pass cannot replace the focused IME input element. */
+  .native-preview .a4-editor{
+    position:fixed;z-index:30;display:grid;gap:7px;padding:9px 11px 11px;box-sizing:border-box;
+    border:1px solid var(--accent);border-radius:12px;color:var(--ink);background:var(--surface);
+    font:13px/1.5 var(--font-ui);box-shadow:0 6px 20px rgba(21,32,54,.18);
+  }
+  .native-preview .a4-editor header{display:flex;align-items:center;gap:8px;}
+  .native-preview .a4-editor strong{flex:1;color:var(--accent-ink);}
+  .native-preview .a4-editor button{font:inherit;font-size:12px;font-weight:600;cursor:pointer;
+    padding:4px 9px;border-radius:7px;color:var(--muted);background:transparent;border:0;}
+  .native-preview .a4-editor button:hover{background:var(--surface-2);}
+  .native-preview .a4-editor .done{background:var(--grad-brand);color:white;}
+  .native-preview .a4-editor textarea{width:100%;box-sizing:border-box;resize:none;min-height:38px;
+    font:14px/1.6 var(--font-ui);color:var(--ink);outline:none;background:var(--surface-2);
+    border:1px solid var(--line);border-radius:7px;padding:6px 8px;overflow:auto;}
+  /* Keep figure controls out of the measured page flow. --grip-px cancels
+     the sheet transform so hit targets remain usable even at fit width. */
+  .native-preview .figure-movable{cursor:grab;touch-action:none;user-select:none;}
+  .native-preview .figure-movable .fig-img{-webkit-user-drag:none;}
+  .native-preview .figure-movable :is(.drag-handle,.fig-height-label,.resize-handle){
+    opacity:0;transition:opacity .12s;position:absolute;z-index:2;
+  }
+  .native-preview body:not(.dragging-block) .figure-movable:is(:hover,.resizing) :is(.drag-handle,.fig-height-label,.resize-handle){opacity:1;}
+  .native-preview .figure-movable :is(.drag-handle,.fig-height-label){
+    top:calc(3 * var(--grip-px));width:auto;height:auto;margin:0;padding:.25em .45em;
+    background:var(--accent);color:#fff;border-radius:.45em;font:600 calc(11 * var(--grip-px))/1.25 var(--font-ui);
+  }
+  .native-preview .figure-movable .drag-handle{left:calc(3 * var(--grip-px));}
+  .native-preview .figure-movable .fig-height-label{right:calc(3 * var(--grip-px));background:var(--ink);pointer-events:none;}
+  .native-preview .figure-movable .resize-handle{
+    height:calc(14 * var(--grip-px));background:transparent;display:grid;place-items:center;
+  }
+  .native-preview .figure-movable .resize-handle::after{
+    content:"";height:calc(5 * var(--grip-px));width:calc(58 * var(--grip-px));background:var(--accent);
+    border:var(--grip-px) solid white;border-radius:999px;
+  }
+  .native-preview .fig-one.resizing{cursor:ns-resize;outline:2px solid var(--accent);}
+  .native-preview body.dragging-block .gap:not(.figure-gap) .strip{border-top-color:transparent;}
+  .native-preview body.dragging-block .figure-gap.over .strip{border-top-width:calc(3 * var(--grip-px));}
+  .native-preview body.dragging-block .merge-zone.hot{
+    display:grid;place-items:center;border-width:calc(2 * var(--grip-px));background:rgba(74,85,232,.25);
+  }
+  .native-preview body.dragging-block .merge-zone.hot::after{
+    content:'나란히 배치';border-radius:.5em;padding:.35em .6em;background:var(--accent);color:white;
+    font:600 calc(11 * var(--grip-px))/1.25 var(--font-ui);
+  }
+  .native-preview .md-heading{margin:calc(var(--pt) * 4) 0;font-size:1em;}
+  .native-preview h1.md-heading{font-size:1.2em;}
+  .native-preview h3.md-heading{font-weight:400;font-style:italic;}
+  .native-preview .display-math{text-align:center;}
+  @media print{
+    @page{size:A4;margin:0;}
+    .toolbar,.palette,#warnBanner,#toast,#preservedSource,.help,#measure-plain,#measure-box,
+    .drag-handle,.blk-del,.add-sub-btn,.fig-tools,.fig-info,.fig-path-row,.resize-handle,.fig-fixed-badge{display:none!important;}
+    body,.layout,.workspace,.pages{display:block;height:auto;overflow:visible;padding:0;background:white;}
+    /* Scale the 840px column, including image heights, back to 174mm at 96 CSS px/in. */
+    .pages{zoom:calc(174 * 96 / 25.4 / 840);}
+    .page{box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact;}
+    /* The 297mm minimum already reserves the footer. Avoid pushing a page number
+       to a new sheet when print font metrics slightly increase the text height. */
+    .page:not(.continuous){padding-bottom:0;}
+    .page + .page{break-before:page;}
+  }
 </style>
 <!-- KaTeX is loaded from cdnjs, not shipped here: keep the stylesheet and script on the same
      version and replace both integrity values together. The stylesheet fetches the fonts. -->
@@ -258,38 +486,100 @@
       integrity="sha512-fHwaWebuwA7NSF5Qg/af4UeDx9XqUpYpOGgubo3yWu+b2IQR4UeQwbb42Ti7gVAjNtVoI/I9TEoYeu9omwcC6g=="
       crossorigin="anonymous" referrerpolicy="no-referrer" onload="window.katexStylesLoaded=true">
 
-<div class="toolbar">
-  <span class="note">🧪 프로토타입 — ⠿ 손잡이로 같은 박스 안에서 순서 변경, 블록 아래 ＋로 서브섹션 추가·우측 ×로 삭제, 그림/페이지 나눔은 왼쪽 팔레트에서 끌어와 배치(그림은 박스 사이에만). 페이지 나누기는 렌더 모드에서만 실제로 반영되고, 원본·혼합 모드는 한 화면에 쭉 이어서 보여줍니다. 단축키: Ctrl+Z/Y 실행취소·다시실행, Ctrl+S 저장, Ctrl+E 렌더↔혼합, Alt+S 원본 토글, Alt+1/2/3 뷰 지정, 편집 중 Ctrl+Enter 커밋, Esc 편집 종료.</span>
-  <div class="viewtoggle" id="viewToggle">
-    <button data-mode="raw" title="Alt+1 · 혼합에서 Alt+S">원본</button>
-    <button data-mode="hybrid" class="active" title="Alt+2 · Ctrl+E">혼합</button>
-    <button data-mode="rendered" title="Alt+3 · Ctrl+E">렌더</button>
+</head>
+<body>
+<header class="toolbar">
+  <div class="brand">
+    <span class="brand-icon">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M7 8h4m-4 4h2m8-8 3 3m-10 7 9-9a2.1 2.1 0 0 1 3 3l-9 9-4 1z"/></svg>
+    </span>
+    <div><small>WEEKLY REPORT</small><h1>시각 편집기</h1></div>
   </div>
-  <span id="warnBanner" hidden>⚠️ 2페이지 초과 — 의도된 것이 아니면 내용을 줄여주세요</span>
-  <span id="lastSaved">아직 저장 안 됨</span>
-  <button id="saveBtn">저장</button>
-</div>
+  <div class="viewtoggle" id="viewToggle" role="group" aria-label="보기 모드">
+    <button data-mode="raw" aria-pressed="false" title="원본 편집 · Alt+1">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18"/></svg>원본
+    </button>
+    <button data-mode="hybrid" class="active" aria-pressed="true" title="클릭해서 편집 · Alt+2">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M11 4v16M6 9h2m-2 4h2m7-4h2m-2 4h2"/></svg>혼합
+    </button>
+    <button data-mode="rendered" aria-pressed="false" title="페이지별 미리보기 · Alt+3">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>렌더
+    </button>
+  </div>
+  <button id="helpBtn" aria-label="도움말" aria-haspopup="dialog" aria-controls="editorHelp" title="편집 방법과 단축키">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.4Q12 12.2 12 13.5M12 17h.01"/></svg>
+    <span>도움말</span>
+  </button>
+  <span id="lastSaved" class="dirty" role="status">아직 저장 안 됨</span>
+  <button id="saveBtn" title="저장 · Ctrl+S">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 3v6h9V3M7 21v-8h10v8"/></svg>저장
+  </button>
+</header>
+<div id="warnBanner" role="status" hidden>보고서가 2페이지를 넘었습니다. 분량을 확인하세요.</div>
 
 <div class="layout">
-  <div class="palette">
-    <h4>블록 추가</h4>
-    <div class="pal-head">PPP 박스 안</div>
-    <div class="pal-item" data-kind="new-subsection">＋ 서브섹션<br><span class="pal-sub">제목만 (내용은 아래 블록)</span></div>
-    <div class="pal-head">서브섹션 안</div>
-    <div class="pal-item" data-kind="new-block" data-starter="prose">＋ 산문<br><span class="pal-sub">문단</span></div>
-    <div class="pal-item" data-kind="new-block" data-starter="bullets">＋ 불릿 목록<br><span class="pal-sub">itemize</span></div>
-    <div class="pal-item" data-kind="new-block" data-starter="numbers">＋ 번호 목록<br><span class="pal-sub">enumerate</span></div>
-    <div class="pal-item" data-kind="new-block" data-starter="table">＋ 표<br><span class="pal-sub">표 + 캡션</span></div>
-    <div class="pal-head">박스 사이</div>
-    <div class="pal-item" data-kind="new-figure">＋ 그림<br><span class="pal-sub">둘을 좌우로 겹치면 2열</span></div>
-    <div class="pal-item" data-kind="new-pagebreak">✂ 페이지 나눔<br><span class="pal-sub">렌더 모드에서만 나뉨</span></div>
-    <div class="pal-hint">끌어서 파란 삽입선 위에 놓으면 그 위치에 들어갑니다. 이미 놓인 블록도 손잡이로 재배치 가능.
-      <br><br>그림 상자에는 이미지 파일을 직접 끌어다 놓거나 <b>이미지</b> 버튼으로 첨부하세요. 편집기 상태에는 <b>레이아웃 확인용 축소본</b>만 저장되고, 빌드에는 리포트 폴더의 <code>figures/</code> 안에 있는 원본이 쓰입니다.</div>
-  </div>
-  <div class="pages" id="pages"></div>
+  <aside class="palette" aria-label="블록 추가">
+    <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17.5h7M17.5 14v7"/></svg>블록 추가</h2>
+    <div class="pal-group">
+      <div class="pal-head">PPP 박스 안</div>
+      <div class="pal-item" data-kind="new-subsection" title="PPP 박스 안에 서브섹션 제목 추가">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M19 4v16M5 12h14M3 4h4m10 0h4M3 20h4m10 0h4"/></svg>서브섹션
+      </div>
+    </div>
+    <div class="pal-group">
+      <div class="pal-head">서브섹션 안</div>
+      <div class="pal-item" data-kind="new-block" data-starter="prose" title="본문 문단 추가">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h12M4 15h16M4 20h10"/></svg>산문
+      </div>
+      <div class="pal-item" data-kind="new-block" data-starter="bullets" title="불릿 목록 추가 · itemize">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1"/></svg>불릿 목록
+      </div>
+      <div class="pal-item" data-kind="new-block" data-starter="numbers" title="번호 목록 추가 · enumerate">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7h10m-10 10h10M3 5l2-1v6m-2 0h4m-4 5a2 2 0 1 1 3 2l-3 3h4"/></svg>번호 목록
+      </div>
+      <div class="pal-item" data-kind="new-block" data-starter="table" title="표와 캡션 추가">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/></svg>표
+      </div>
+    </div>
+    <div class="pal-group">
+      <div class="pal-head">박스 사이</div>
+      <div class="pal-item" data-kind="new-figure" title="박스 사이에 그림 추가 · 두 그림을 겹치면 2열로 배치">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 19 5-5 3 3 5-6 4 5"/></svg>그림
+      </div>
+      <div class="pal-item" data-kind="new-pagebreak" title="박스 사이에 페이지 나눔 추가 · 렌더 모드에서 확인">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8V4h14v4m0 8v4H5v-4M2 12h3m4 0h6m4 0h3"/></svg>페이지 나눔
+      </div>
+    </div>
+    <div class="pal-hint">블록을 끌어서 보고서의 파란 삽입선 위에 놓으세요.</div>
+  </aside>
+  <main class="workspace" aria-label="보고서" tabindex="0">
+    <div class="pages" id="pages"></div>
+  </main>
 </div>
 
-<div id="toast" hidden></div>
+<dialog id="editorHelp" class="help" aria-labelledby="helpTitle">
+  <form method="dialog">
+    <h2 id="helpTitle">편집 방법과 단축키</h2>
+    <button aria-label="도움말 닫기" autofocus>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+    </button>
+  </form>
+  <p>혼합 모드에서 내용을 클릭하면 편집할 수 있습니다. 원본 모드에서는 모든 입력란이 열립니다. 페이지 나눔은 렌더 모드에서 확인하세요.</p>
+  <h3>블록 배치</h3>
+  <p>블록을 파란 삽입선으로 끌어 놓으세요. 같은 박스 안에서 ⠿ 손잡이로 순서를 바꾸고, 아래쪽 ＋로 서브섹션을 추가하거나 오른쪽 ×로 삭제할 수 있습니다.</p>
+  <p>그림은 박스 사이에 놓으세요. 다른 그림의 왼쪽이나 오른쪽에 겹치면 두 열로 배치됩니다. 파일을 그림 위로 끌어 놓거나 이미지 버튼으로 첨부하세요. 편집기에서는 축소본을 보여주며 PDF에는 <code>figures/</code>의 원본을 사용합니다.</p>
+  <h3>단축키</h3>
+  <dl>
+    <dt>저장</dt><dd><kbd>Ctrl + S</kbd></dd>
+    <dt>실행 취소 / 다시 실행</dt><dd><kbd>Ctrl + Z</kbd> <kbd>Ctrl + Y</kbd></dd>
+    <dt>혼합과 렌더 전환</dt><dd><kbd>Ctrl + E</kbd></dd>
+    <dt>원본과 혼합 전환</dt><dd><kbd>Alt + S</kbd></dd>
+    <dt>원본 / 혼합 / 렌더</dt><dd><kbd>Alt + 1 / 2 / 3</kbd></dd>
+    <dt>입력 반영 및 편집 종료</dt><dd><kbd>Ctrl + Enter</kbd> <kbd>Esc</kbd></dd>
+  </dl>
+  <p>macOS에서는 Ctrl 대신 ⌘ 키도 사용할 수 있습니다.</p>
+</dialog>
+<div id="toast" role="status" hidden></div>
 <div id="measure-plain"></div>
 <div id="measure-box"></div>
 
@@ -337,6 +627,7 @@
 <script>
 (function(){
   "use strict";
+  var embedded = window.__WR_PREVIEW__ === true;
   var BOX_LABEL = {progress:"Progress", problems:"Problems", plans:"Plans"};
   var BOX_ORDER = ["progress","problems","plans"];
   // read the text-column width straight off the stylesheet so CSS stays the single source
@@ -345,7 +636,7 @@
   var PAGE_H = Math.round(267 * PX_PER_MM); // 267mm = A4 height minus the 15mm top/bottom margins
   var GAP_PX = Math.round(1.2 * PX_PER_MM); // matches the .gap element's own height
 
-  var STATE = JSON.parse(document.getElementById('state-json').textContent);
+  var STATE = embedded ? {flow:[]} : JSON.parse(document.getElementById('state-json').textContent);
   // older saved versions kept prose on the subsection itself; split it out into the
   // content block that now holds it, so those documents still open unchanged
   (function migrate(){
@@ -378,7 +669,9 @@
       });
     });
   }
-  var viewMode = 'hybrid'; // 'raw' | 'hybrid' | 'rendered' — ephemeral UI state, not saved
+  var viewMode = embedded ? 'rendered' : 'hybrid';
+  var help = document.getElementById('editorHelp');
+  if(!embedded) document.getElementById('helpBtn').addEventListener('click', function(){ help.showModal(); });
   // LaTeX-style running counters, reset at the top of every render pass
   var tableCount = 0, figCount = 0;
 
@@ -389,7 +682,8 @@
     if(undoStack.length > 50) undoStack.shift();
     redoStack.length = 0;
   }
-  document.addEventListener('keydown', function(ev){
+  if(!embedded) document.addEventListener('keydown', function(ev){
+    if(help.open) return;
     var active = document.activeElement;
     var inEditor = active && (active.tagName === 'TEXTAREA' || active.isContentEditable);
     var mod = ev.ctrlKey || ev.metaKey;
@@ -445,6 +739,7 @@
     viewMode = mode;
     document.querySelectorAll('#viewToggle button').forEach(function(b){
       b.classList.toggle('active', b.dataset.mode === mode);
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     });
     renderAll();
   }
@@ -535,6 +830,21 @@
       math.push(siMath(tex)); return '' + (math.length - 1) + '';
     });
     s = escapeHtml(s);
+    if(window.__WR_PREVIEW__ === true && (STATE.capabilities || {}).nativeForm){
+      // Match the form's Markdown subset. Never turn a link or image label
+      // into a navigable URL in the embedded view.
+      s = s.replace(/!\[([^\]]+)\]\([^)]+\)/g, '<i>[그림 추가 필요: $1]</i>')
+           .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, '<u>$1</u>')
+           .replace(/\+\+([^+]+)\+\+/g, '<u>$1</u>')
+           .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+           .replace(/\[font=(serif|sans|mono)\](.+?)\[\/font\]/g, function(_, family, text){
+             var fonts = {serif:'serif',sans:'sans-serif',mono:'monospace'};
+             return '<span style="font-family:' + fonts[family] + '">' + text + '</span>';
+           })
+           .replace(/\[size=(8|9|10|11|12|14|16)\](.+?)\[\/size\]/g, function(_, points, text){
+             return '<span style="font-size:' + (+points * PX_PER_MM * 0.35278) + 'px">' + text + '</span>';
+           });
+    }
     s = siText(s);
     s = s.replace(/\\si\{([^{}]*)\}/g, function(_, u){ return siUnit(u); });
     s = s.replace(/\\texttt\{([^{}]*)\}/g, '<code>$1</code>');
@@ -553,11 +863,22 @@
     s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
     return s.replace(/(\d+)/g, function(_, i){
       var tex = math[+i];
-      if(window.katex && window.katexStylesLoaded){
-        try { return window.katex.renderToString(tex, {throwOnError:false}); } catch(e){}
-      }
-      return '<code class="math">' + escapeHtml(tex) + '</code>';
+      return tex === undefined ? _ : renderFormula(tex, false);
     });
+  }
+  function renderFormula(tex, display){
+    if(window.katex && window.katexStylesLoaded){
+      try { return window.katex.renderToString(tex, {throwOnError:false, displayMode:display}); } catch(e){}
+    }
+    return '<code class="math">' + escapeHtml(tex) + '</code>';
+  }
+  function tableHtml(header, rows, caption){
+    var html = caption ? '<div class="rpt-caption">Table ' + (++tableCount) + ': ' + inlineMd(caption) + '</div>' : '';
+    html += '<table class="rpt-table">';
+    if(header) html += '<thead><tr>' + header.map(function(h){ return '<th>'+inlineMd(h)+'</th>'; }).join('') + '</tr></thead>';
+    return html + '<tbody>' + rows.map(function(r){
+      return '<tr>' + r.map(function(c){ return '<td>'+inlineMd(c)+'</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
   }
   function mdToHtml(src){
     var lines = (src || '').replace(/\r\n/g,'\n').split('\n');
@@ -565,6 +886,19 @@
     while(i < lines.length){
       var line = lines[i];
       if(line.trim() === ''){ i++; continue; }
+      if(embedded){
+        var heading = line.match(/^\s*(#{1,6})\s+(.+)$/);
+        if(heading && (STATE.capabilities || {}).nativeForm){
+          var level = Math.min(3, heading[1].length);
+          html += '<h'+level+' class="md-heading">'+inlineMd(heading[2])+'</h'+level+'>';
+          i++; continue;
+        }
+        var display = line.trim().match(/^\$\$(.+?)\$\$$/);
+        if(display){
+          html += '<div class="display-math">' + renderFormula(siMath(display[1]), true) + '</div>';
+          i++; continue;
+        }
+      }
       if(/^\s*\|/.test(line)){
         var rows = [];
         while(i < lines.length && /^\s*\|/.test(lines[i])){ rows.push(lines[i].trim()); i++; }
@@ -581,12 +915,7 @@
         if(i < lines.length && /^\s*:\s+/.test(lines[i])){
           caption = lines[i].replace(/^\s*:\s+/, ''); i++;
         }
-        if(caption) html += '<div class="rpt-caption">Table ' + (++tableCount) + ': ' + inlineMd(caption) + '</div>';
-        html += '<table class="rpt-table">';
-        if(header) html += '<thead><tr>' + header.map(function(h){ return '<th>'+inlineMd(h)+'</th>'; }).join('') + '</tr></thead>';
-        html += '<tbody>' + bodyRows.map(function(r){
-          return '<tr>' + r.map(function(c){ return '<td>'+inlineMd(c)+'</td>'; }).join('') + '</tr>';
-        }).join('') + '</tbody></table>';
+        html += tableHtml(header, bodyRows, caption);
         continue;
       }
       if(/^\s*-\s+/.test(line)){
@@ -608,7 +937,8 @@
         continue;
       }
       var para = [line]; i++;
-      while(i < lines.length && lines[i].trim() !== '' && !/^\s*\|/.test(lines[i]) && !/^\s*-\s+/.test(lines[i])){
+      while(i < lines.length && lines[i].trim() !== '' && !/^\s*\|/.test(lines[i]) && !/^\s*-\s+/.test(lines[i])
+            && !(embedded && /^\s*(?:\$\$|#{1,6}\s+|\d+\.\s+)/.test(lines[i]))){
         para.push(lines[i]); i++;
       }
       html += '<p>' + para.map(inlineMd).join('<br>') + '</p>';
@@ -718,6 +1048,7 @@
   // item ends it. execCommand keeps the textarea's own native undo intact.
   function wireListContinuation(ta){
     ta.addEventListener('keydown', function(ev){
+      if(ev.isComposing || ev.keyCode === 229) return;
       if(ev.key !== 'Enter' || ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
       if(ta.selectionStart !== ta.selectionEnd) return;
       var pos = ta.selectionStart;
@@ -942,6 +1273,7 @@
   function buildFigureNode(idx){
     var e = STATE.flow[idx];
     var editing = viewMode !== 'rendered';
+    var movable = embedded && STATE.capabilities.nativeForm && !STATE.capabilities.documentReadOnly;
     var pair = e.items.length > 1;
     // one item  -> \ReportFigure   (full width, height free)
     // two items -> \ReportFigurePair (0.48\linewidth each, height fixed at 35mm)
@@ -959,6 +1291,7 @@
       col.className = 'fig-col';
       col.dataset.flowIdx = idx;
       col.dataset.itemIdx = i;
+      if(movable) col.title = '클릭해 그림 설정 열기 · 끌어서 이동 · 다른 그림의 왼쪽이나 오른쪽에 놓아 나란히 배치';
       if(editing){
         var bar = document.createElement('div');
         bar.className = 'fig-toprow';
@@ -966,10 +1299,23 @@
         bar.appendChild(makeDelBtn('그림 삭제'));
         col.appendChild(bar);
       }
-      col.appendChild(buildFigureBox(idx, i, heightMm, boxWmm, editing, !pair));
+      var box = buildFigureBox(idx, i, heightMm, boxWmm, editing, !pair);
+      if(movable){
+        box.classList.add('figure-movable');
+        var grip = document.createElement('span');
+        grip.className = 'drag-handle';
+        grip.textContent = '⠿ 이동';
+        box.appendChild(grip);
+        var label = document.createElement('span');
+        label.className = 'fig-height-label';
+        label.textContent = pair ? '35 mm 고정' : heightMm + ' mm';
+        box.appendChild(label);
+        if(!pair) box.appendChild(makeResizeHandle());
+      }
+      col.appendChild(box);
       col.appendChild(makeCaption(idx, 'cap@' + i, item.caption));
       // where a dragged figure would dock to make a pair
-      if(editing){
+      if(editing || movable){
         ['left','right'].forEach(function(side){
           var z = document.createElement('div');
           z.className = 'merge-zone merge-' + side;
@@ -982,6 +1328,13 @@
     wrap.appendChild(row);
     return wrap;
   }
+  function makeResizeHandle(){
+    var handle = document.createElement('div');
+    handle.className = 'resize-handle';
+    handle.dataset.role = 'resize';
+    handle.title = '위아래로 끌어 그림 높이 조절 (15~120 mm)';
+    return handle;
+  }
   // one \ReportImageOrPlaceholder: the real image if a preview was attached,
   // otherwise the same "Figure Placeholder" card LaTeX draws for a missing file
   function buildFigureBox(idx, itemIdx, heightMm, boxWmm, editing, resizable){
@@ -992,10 +1345,18 @@
     box.dataset.flowIdx = idx;
     box.dataset.itemIdx = itemIdx;
 
-    if(item.prev){
+    function placeholder(){
+      box.classList.remove('has-image');
+      var ph = document.createElement('div');
+      ph.className = 'fig-ph';
+      ph.innerHTML = '<b>Figure Placeholder</b><span class="path">' + escapeHtml(item.path || '') + '</span>';
+      box.replaceChildren(ph);
+    }
+    if(item.prev && (!embedded || /^data:image\/(?:png|jpeg);base64,/i.test(item.prev))){
       box.classList.add('has-image');
       var img = document.createElement('img');
       img.className = 'fig-img';          // object-fit:contain == keepaspectratio
+      if(embedded) img.onerror = placeholder;
       img.src = item.prev;
       box.appendChild(img);
       if(editing){
@@ -1008,12 +1369,7 @@
         badge.title = '미리보기입니다. 빌드에는 figures/ 폴더의 원본이 사용됩니다.';
         box.appendChild(badge);
       }
-    } else {
-      var ph = document.createElement('div');
-      ph.className = 'fig-ph';
-      ph.innerHTML = '<b>Figure Placeholder</b><span class="path">' + escapeHtml(item.path || '') + '</span>';
-      box.appendChild(ph);
-    }
+    } else placeholder();
 
     if(editing){
       var bar = document.createElement('div');
@@ -1030,9 +1386,7 @@
       }
       box.appendChild(bar);
       if(resizable){
-        var rh = document.createElement('div');
-        rh.className = 'resize-handle'; rh.dataset.role = 'resize';
-        box.appendChild(rh);
+        box.appendChild(makeResizeHandle());
       } else {
         var fx = document.createElement('span');
         fx.className = 'fig-fixed-badge'; fx.textContent = '35mm';
@@ -1055,10 +1409,11 @@
   function buildHeaderNode(isRendered){
     var wm = computeWeekMeta(STATE.weekStart);
     var head = document.createElement('div');
-    head.appendChild(buildFieldNode(-1, 'title', STATE.title, 'inline', 'rpt-title'));
+    head.appendChild(buildFieldNode(-1, 'title', embedded && !STATE.title ? '제목 없음' : STATE.title, 'inline', 'rpt-title'));
     var sub2 = document.createElement('div');
     sub2.className = 'rpt-sub';
-    sub2.textContent = isRendered ? 'Weekly Report #N' : 'Weekly Report #자동(빌드 시 결정)';
+    sub2.textContent = embedded ? 'Weekly Report #' + (STATE.serial || '자동')
+                                : isRendered ? 'Weekly Report #N' : 'Weekly Report #자동(빌드 시 결정)';
     head.appendChild(sub2);
     var row = document.createElement('div');
     row.className = 'locked-row';
@@ -1072,9 +1427,10 @@
           '<span class="hint-text">빌드 라벨: '+wm.label+' (Step 1에서 결정, 여기선 변경 불가)</span></div>';
     head.appendChild(row);
     // \begin{reportabstract}: always present while editing, hidden when empty in the preview
-    if(!isRendered || (STATE.abstract || '').trim()){
+    if(embedded || !isRendered || (STATE.abstract || '').trim()){
       var box = document.createElement('div');
       box.className = 'box-wrap abstract-box sealed';
+      if(embedded) box.dataset.section = 'abstract';
       var t = document.createElement('div');
       t.className = 'box-title abstract-title';
       t.textContent = 'Abstract';
@@ -1130,6 +1486,43 @@
     return h;
   }
 
+  // Native form paragraphs can be longer than an entire sheet. Split only
+  // their rendered DOM, never the text sent by the writer. Keep table rows,
+  // list items and formulas together when they fit on a fresh page.
+  function previewRemainder(item, available){
+    if(available < 120 || item.node.classList.contains('fig-block')) return;
+    var root = item.node, top = root.getBoundingClientRect().top;
+    var limit = top + available - 20;
+    var walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    var text, range = document.createRange();
+    while((text = walk.nextNode())){
+      range.selectNodeContents(text);
+      if(range.getBoundingClientRect().bottom <= limit) continue;
+      var unit = text.parentElement.closest('tr,li,.katex,p');
+      if(unit && unit.getBoundingClientRect().top > top + 24){
+        range.setStartBefore(unit);
+      } else {
+        if(text.parentElement.closest('tr,.katex')) return;
+        // Find the visual line boundary, retaining nested inline formatting.
+        var low = 0, high = text.length;
+        while(low + 1 < high){
+          var mid = Math.floor((low + high) / 2);
+          range.setEnd(text, mid);
+          if(range.getBoundingClientRect().bottom > limit) high = mid;
+          else low = mid;
+        }
+        if(!low && range.getBoundingClientRect().top < top + 24) return;
+        range.setStart(text, low);
+      }
+      range.setEnd(root, root.childNodes.length);
+      var rest = root.cloneNode(false);
+      rest.appendChild(range.extractContents());
+      var list = root.querySelector('ol'), continuation = rest.querySelector('ol');
+      if(continuation && list) continuation.start = list.start + list.children.length;
+      return {idx:item.idx, box:item.box, node:rest, height:measure(rest, item.box)};
+    }
+  }
+
   // ---------- full render + pagination ----------
   // --- unsaved-changes tracking -------------------------------------------
   // The ONLY durable store is the editor server's save; everything else lives in
@@ -1147,7 +1540,7 @@
     return JSON.stringify(STATE);
   }
   function isDirty(){ return savedJson !== null && currentEditorJson() !== savedJson; }
-  document.addEventListener('input',function(ev){
+  if(!embedded) document.addEventListener('input',function(ev){
     if(ev.target.matches('textarea.edit-src')) updateSaveState();
   });
   function updateSaveState(){
@@ -1155,22 +1548,23 @@
     if(!el) return;
     if(savedJson === null){ el.textContent = '아직 저장 안 됨'; el.className = 'dirty'; return; }
     var d = isDirty();
-    el.textContent = d ? '● 저장 안 된 변경 있음 · ' + lastSavedLabel : lastSavedLabel;
+    el.textContent = d ? '저장 안 된 변경 있음' : lastSavedLabel;
+    el.title = lastSavedLabel;
     el.className = d ? 'dirty' : '';
   }
-  window.addEventListener('beforeunload', function(ev){
+  if(!embedded) window.addEventListener('beforeunload', function(ev){
     if(savedJson === null || isDirty()){ ev.preventDefault(); ev.returnValue = ''; }
   });
   var suppressRender = false;   // set while a commit is only meant to update STATE
   function renderAll(){
     if(suppressRender) return;
-    prepareFigureIdentities();
+    if(!embedded) prepareFigureIdentities();
     tableCount = 0; figCount = 0; // LaTeX counters restart with each render pass
     var pagesEl = document.getElementById('pages');
     pagesEl.innerHTML = '';
     var preserved=document.getElementById('preservedSource');
     if(preserved) preserved.remove();
-    if(STATE.preservation){
+    if(!embedded && STATE.preservation){
       preserved=document.createElement('details'); preserved.id='preservedSource';
       var summary=document.createElement('summary'); summary.textContent='보존된 원문 · 주석과 설정 확인';
       preserved.appendChild(summary);
@@ -1178,7 +1572,7 @@
       pre.textContent=STATE.flow.filter(function(e){return e.type==='opaque';}).map(function(e){return e.text;}).join('');
       preserved.appendChild(pre); pagesEl.parentNode.insertBefore(preserved,pagesEl);
     }
-    document.querySelectorAll('.pal-item').forEach(function(el){ el.hidden=(STATE.capabilities || {}).documentReadOnly===true; });
+    document.querySelector('.palette').hidden=(STATE.capabilities || {}).documentReadOnly===true;
     document.querySelectorAll('[data-kind="new-pagebreak"]').forEach(function(el){
       el.hidden=(STATE.capabilities || {}).nativeForm===true || (STATE.capabilities || {}).documentReadOnly===true;
     });
@@ -1201,11 +1595,19 @@
     // where nothing is actually paginated — see below).
     // content blocks are rendered by their owning subsection, not as top-level items
     var flowItems = [];
+    if(embedded){
+      // Treat the abstract as a breakable unit rather than fixed header text.
+      flowItems.push({idx:-1, node:headerNode.querySelector('.abstract-box'), box:null});
+    }
     STATE.flow.forEach(function(e, idx){
       if(e.hidden || ((e.type === 'block' || e.type === 'opaque') && e.subId)) return;          // drawn by its owning subsection
       if(e.type === 'pagebreak'){ flowItems.push({isBreak: true, idx: idx}); return; }
       var box = (e.type === 'subsection' || e.type === 'block' || e.type === 'opaque') ? e.boxId : null; // figures sit outside any box
-      var node = e.type === 'subsection' ? buildSubsectionNode(idx)
+      var node;
+      if(embedded && e.type === 'table'){
+        node = document.createElement('div');
+        node.innerHTML = tableHtml(e.rows[0], e.rows.slice(1), e.caption);
+      } else node = e.type === 'subsection' ? buildSubsectionNode(idx)
                : e.type === 'block' ? buildContentBlockNode(idx)
                : e.type === 'opaque' ? buildOpaqueNode(idx)
                : buildFigureNode(idx);
@@ -1217,18 +1619,30 @@
       flowItems.forEach(function(it){ if(!it.isBreak) it.height = measure(it.node, it.box); });
       // real, measured page furniture instead of magic numbers
       var HEADER_H = measure(headerNode, false);
-      var BOX_CHROME_H = measureChrome(
-        '<div class="box-wrap"><div class="box-title">X</div><div class="box-body-slice"></div></div>');
+      // The native writer's direct box children have both boundary anchors
+      // and a title margin in addition to the inter-item gap.
+      var BOX_CHROME_H = measureChrome(embedded
+        ? '<div class="gap"></div><div class="box-wrap sealed"><div class="box-title">X</div><div class="box-body-slice"><div class="gap"></div></div></div>'
+        : '<div class="box-wrap"><div class="box-title">X</div><div class="box-body-slice"></div></div>');
       pages = [[]];
       var curH = HEADER_H;      // page 1 starts below the report header
       function openBoxForPage(pageItems){
         for(var i = pageItems.length - 1; i >= 0; i--){ if(pageItems[i].box) return pageItems[i].box; }
         return null;
       }
-      flowItems.forEach(function(it){
+      flowItems.forEach(function place(it){
         if(it.isBreak){ pages.push([]); curH = 0; return; }
         var chrome = (it.box && it.box !== openBoxForPage(pages[pages.length-1])) ? BOX_CHROME_H : 0;
         var needed = it.height + chrome + (pages[pages.length-1].length ? GAP_PX : 0);
+        if(embedded && curH + needed > PAGE_H){
+          var rest = previewRemainder(it, PAGE_H - curH - chrome - GAP_PX);
+          if(rest || curH > 0){
+            if(rest) pages[pages.length-1].push(it);
+            pages.push([]); curH = 0;
+            place(rest || it);
+            return;
+          }
+        }
         if(curH + needed > PAGE_H && pages[pages.length-1].length){
           pages.push([]); curH = 0;
           needed = it.height + (it.box ? BOX_CHROME_H : 0);
@@ -1273,6 +1687,7 @@
           if(currentBox){
             var wrap = document.createElement('div');
             wrap.className = 'box-wrap';
+            if(embedded) wrap.dataset.section = currentBox;
             var titleBar = document.createElement('div');
             var continued = !isFirstOccurrence(it.idx, currentBox);
             if(continued && isRendered){
@@ -1327,8 +1742,381 @@
     // grow them to fit their content now that they're attached to the live page.
     document.querySelectorAll('#pages textarea.edit-src').forEach(autoGrow);
 
+    if(embedded) return;
     updateSaveState();
     document.getElementById('warnBanner').hidden = !isRendered || pages.length <= 2;
+  }
+
+  // In the Windows app all edits go through the native form. Do not start
+  // the standalone editor's file pickers, autosave or document listeners.
+  if(embedded){
+    startPreview(window.chrome.webview);
+    return;
+  }
+  function startPreview(bridge){
+    var workspace = document.querySelector('.workspace');
+    var pages = document.getElementById('pages');
+    var space = document.createElement('div');
+    space.className = 'sheet-space';
+    workspace.appendChild(space);
+    space.appendChild(pages);
+    var section = '', zoom = 'fit', scale = 1;
+    var current = null, deferred = null, editor = null;
+    var isDragging = installFigureGestures(pages, workspace, function(layout){
+      if(!writable()) return;
+      // Original indices are valid for this snapshot only. Wait for Tk to
+      // publish the new ordering before another drag can start.
+      pages.inert = true;
+      deferred = null;
+      post({type:'layout', layout:layout});
+    });
+    function writable(){
+      return current && STATE.capabilities.nativeForm && !STATE.capabilities.documentReadOnly;
+    }
+    function post(message){
+      message.document = current.document;
+      message.revision = current.revision;
+      bridge.postMessage(message);
+    }
+    function load(data){
+      if(current && current.document !== data.document){
+        deferred = null;
+        pages.dispatchEvent(new CustomEvent('figuregesturecancel'));
+      }
+      if(isDragging()){
+        deferred = data;
+        return;
+      }
+      if(editor && (current.document !== data.document || data.state.capabilities.documentReadOnly)){
+        editor.dismiss();
+      }
+      current = data;
+      STATE = data.state;
+      section = data.section;
+      pages.inert = false;
+      render(data.follow);
+    }
+    pages.addEventListener('figuregestureend', function(){
+      if(deferred){
+        var data = deferred;
+        deferred = null;
+        load(data);
+      }
+    });
+
+    function layout(){
+      if(!pages.firstElementChild || !workspace.clientWidth) return;
+      var width = workspace.clientWidth - 2 * parseFloat(getComputedStyle(workspace).paddingLeft);
+      var next = zoom === 'fit' ? width / (210 * PX_PER_MM) : zoom / 100;
+      if(next <= 0) return;
+      var position = workspace.scrollTop / scale;
+      scale = next;
+      // A transform preserves the exact print-sized line breaks even when the
+      // split pane is very narrow. Only its visible bounds should scroll.
+      pages.style.transform = 'scale(' + scale + ')';
+      pages.style.setProperty('--grip-px', Math.min(3, 1 / scale) + 'px');
+      space.style.width = Math.floor(210 * PX_PER_MM * scale) + 'px';
+      space.style.height = Math.ceil(pages.offsetHeight * scale) + 'px';
+      workspace.scrollTop = position * scale;
+      bridge.postMessage({type:'pages', count:pages.childElementCount, zoom:Math.round(scale * 100)});
+    }
+    function render(follow){
+      var x = workspace.scrollLeft, y = workspace.scrollTop;
+      pages.classList.toggle('native-form', writable());
+      renderAll();
+      layout();
+      workspace.scrollLeft = x;
+      workspace.scrollTop = y;
+      var target;
+      pages.querySelectorAll('[data-section]').forEach(function(box){
+        if(box.dataset.section === section){
+          box.classList.add('current');
+          if(!target) target = box;
+        }
+      });
+      if(writable()){
+        mark(pages.querySelector('.rpt-title'), 'title');
+        var cells = pages.querySelectorAll('.locked-row .cell');
+        mark(cells[0], 'author');
+        mark(cells[1], 'project');
+        pages.querySelectorAll('[data-section]').forEach(function(box){
+          mark(box.querySelector('.box-body-slice'), box.dataset.section);
+          var bar = box.querySelector('.box-title');
+          if(bar) bar.title = '작성 탭으로 이동';
+        });
+      }
+      if(follow){
+        if(!target || section === 'abstract') workspace.scrollTop = 0;
+        else {
+          var box = target.getBoundingClientRect(), pane = workspace.getBoundingClientRect();
+          if(box.top < pane.top || box.bottom > pane.bottom){
+            workspace.scrollTop += box.top - pane.top - 24;
+          }
+        }
+      }
+    }
+    var names = {title:'제목', author:'작성자', project:'프로젝트 / 팀',
+                 abstract:'요약', progress:'Progress', problems:'Problems', plans:'Plans'};
+    function mark(el, field){
+      if(!el || !current.fields || typeof current.fields[field] !== 'string') return;
+      el.dataset.write = field;
+      el.title = names[field] + ' 수정';
+    }
+    function editField(target, hit){
+      var field = target.dataset.write, multiline = !!target.closest('[data-section]');
+      if(editor) editor.finish(false);
+      var original = current.fields[field], last = original;
+      var panel = document.createElement('div');
+      panel.className = 'a4-editor';
+      panel.innerHTML = '<header><strong></strong><button type="button" class="cancel">취소</button>' +
+        '<button type="button" class="done">완료</button></header><textarea spellcheck="false"></textarea>';
+      panel.querySelector('strong').textContent = names[field];
+      var input = panel.querySelector('textarea');
+      input.setAttribute('aria-label', names[field]);
+      input.value = original;
+      input.rows = multiline ? Math.min(10, Math.max(4, original.split('\n').length + 1)) : 1;
+      input.style.maxHeight = Math.max(48, Math.min(innerHeight - 80, innerHeight * .55)) + 'px';
+      var rect = target.getBoundingClientRect();
+      panel.style.width = Math.min(innerWidth - 20, Math.max(325, rect.width + 22)) + 'px';
+      document.body.appendChild(panel);
+      panel.style.left = Math.max(10, Math.min(innerWidth - panel.offsetWidth - 10, rect.left - 11)) + 'px';
+      panel.style.top = Math.max(8, Math.min(innerHeight - panel.offsetHeight - 8, rect.top - 44)) + 'px';
+
+      function sendValue(value){
+        if(value === last) return;
+        post({type:'edit', field:field, before:last, value:value});
+        current.fields[field] = last = value;
+      }
+      function dismiss(){
+        editor = null;
+        panel.remove();
+      }
+      function finish(cancel){
+        if(!editor || editor.panel !== panel) return;
+        sendValue(cancel ? original : input.value);
+        dismiss();
+      }
+      editor = {panel:panel, finish:finish, dismiss:dismiss};
+      input.addEventListener('input', function(){
+        if(!multiline) input.value = input.value.replace(/[\r\n]+/g, ' ');
+        sendValue(input.value);
+      });
+      input.addEventListener('keydown', function(ev){
+        if(ev.isComposing || ev.keyCode === 229) return;
+        if(multiline && (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k'){
+          ev.preventDefault();
+          var start = input.selectionStart, end = input.selectionEnd;
+          finish(false);
+          post({type:'ask', section:field, before:last,
+                start:Array.from(last.slice(0, start)).length, end:Array.from(last.slice(0, end)).length});
+          return;
+        }
+        if(ev.key === 'Escape' || (ev.key === 'Enter' && (!multiline || ev.ctrlKey || ev.metaKey))){
+          ev.preventDefault();
+          finish(ev.key === 'Escape');
+        }
+      });
+      if(multiline) wireListContinuation(input);
+      input.addEventListener('blur', function(){ finish(false); });
+      panel.querySelector('header').addEventListener('mousedown', function(ev){ ev.preventDefault(); });
+      panel.querySelector('.cancel').onclick = function(){ finish(true); };
+      panel.querySelector('.done').onclick = function(){ finish(false); };
+      input.focus({preventScroll:true});
+      if(multiline){
+        var paragraph = hit.closest('p,li,.md-heading');
+        var start = paragraph ? original.indexOf(paragraph.textContent.trim()) : -1;
+        input.setSelectionRange(Math.max(0, start), Math.max(0, start));
+        if(start > 0) input.scrollTop = (original.slice(0, start).split('\n').length - 1) * 22;
+        post({type:'editing', section:field});
+      } else input.select();
+    }
+    pages.addEventListener('pointerdown', function(){
+      if(editor) editor.finish(false);
+    }, true);
+    pages.addEventListener('click', function(ev){
+      ev.preventDefault();
+      if(!writable() || pages.inert || !window.getSelection().isCollapsed) return;
+      var target = ev.target.closest('[data-write]');
+      if(target){
+        editField(target, ev.target);
+        return;
+      }
+      var figure = ev.target.closest('.fig-col');
+      if(figure){
+        var item = STATE.flow[figure.dataset.flowIdx].items[figure.dataset.itemIdx];
+        post({type:'figure', index:item.index, path:item.path});
+        return;
+      }
+      var box = ev.target.closest('[data-section]');
+      if(box){
+        post({type:'section', section:box.dataset.section});
+      }
+    });
+    document.addEventListener('keydown', function(ev){
+      if(!writable() || editor || isDragging() || pages.inert || !(ev.ctrlKey || ev.metaKey)) return;
+      var key = ev.key.toLowerCase();
+      if(key === 'z' || key === 'y'){
+        ev.preventDefault();
+        post({type:'history', redo:key === 'y' || ev.shiftKey});
+      }
+    });
+    window.addEventListener('blur', function(){ if(editor) editor.finish(false); });
+    window.addEventListener('resize', function(){ if(editor) editor.finish(false); });
+    document.addEventListener('dragover', function(ev){ ev.preventDefault(); });
+    document.addEventListener('drop', function(ev){ ev.preventDefault(); });
+    bridge.addEventListener('message', function(ev){
+      var data = ev.data;
+      if(data.type === 'theme'){
+        document.documentElement.dataset.theme = data.dark ? 'dark' : 'light';
+      } else if(data.type === 'render'){
+        load(data);
+      } else if(data.type === 'reset'){
+        if(editor) editor.dismiss();
+        current = deferred = null;
+        pages.dispatchEvent(new CustomEvent('figuregesturecancel'));
+        pages.inert = true;
+      } else if(data.type === 'zoom' && (data.value === 'fit' || (Number.isFinite(data.value) && data.value > 0))){
+        zoom = data.value;
+        layout();
+      }
+    });
+    new ResizeObserver(layout).observe(workspace);
+
+    // In the WebView only, the host loads the CDN assets with async and
+    // media="print". Show the plain TeX immediately, even on a slow network.
+    var css = document.querySelector('link[href$="/katex.min.css"]');
+    var js = document.querySelector('script[src$="/katex.min.js"]');
+    function mathReady(){
+      if(css && window.katexStylesLoaded && css.media !== 'all') css.media = 'all';
+      if(window.katex && window.katexStylesLoaded && current && !isDragging()) render(false);
+    }
+    if(css) css.addEventListener('load', mathReady);
+    if(js) js.addEventListener('load', mathReady);
+    document.fonts.addEventListener('loadingdone', mathReady);
+    mathReady();
+    bridge.postMessage({type:'ready'});
+  }
+
+  function figureLayout(flow){
+    var layout = [], position = 'after_abstract';
+    flow.forEach(function(entry){
+      if(BOX_LABEL[entry.boxId]) position = 'after_' + entry.boxId;
+      if(entry.type !== 'figure') return;
+      var items = entry.items;
+      layout.push({
+        position:position,
+        indices:items.map(function(item){ return item.index; }),
+        // Individual figures retain their own height when a pair is split.
+        heightMm:items.length === 2 ? 35 : items[0].heightMm || entry.heightMm || 45
+      });
+    });
+    return layout;
+  }
+
+  function installFigureGestures(pages, workspace, saveLayout){
+    var gesture = null, frame = null, suppressClick = false;
+    function begin(ev){
+      if(!gesture) suppressClick = false;
+      var box = ev.target.closest('.figure-movable');
+      if(!box || pages.inert || gesture || ev.button !== 0 ||
+         !STATE.capabilities.nativeForm || STATE.capabilities.documentReadOnly) return;
+      ev.preventDefault();
+      var idx = +box.dataset.flowIdx, height = STATE.flow[idx].heightMm || 45;
+      gesture = {
+        box:box, down:ev, flowIdx:idx, itemIdx:+box.dataset.itemIdx,
+        resize:!!ev.target.closest('.resize-handle'), original:height, height:height,
+        scale:pages.getBoundingClientRect().width / (210 * PX_PER_MM)
+      };
+      if(gesture.resize) box.classList.add('resizing');
+      if(ev.pointerId != null){
+        try { box.setPointerCapture(ev.pointerId); } catch(e){ /* mouse fallback */ }
+      }
+    }
+    function scrollAtEdge(){
+      if(!gesture || !customDrag) return;
+      var bounds = workspace.getBoundingClientRect(), y = gesture.point.clientY;
+      var step = Math.max(0, y - bounds.bottom + 42) - Math.max(0, bounds.top + 42 - y);
+      var before = workspace.scrollTop;
+      workspace.scrollTop += Math.max(-20, Math.min(20, step * .4));
+      if(workspace.scrollTop !== before) onDragMove(gesture.point);
+      frame = requestAnimationFrame(scrollAtEdge);
+    }
+    function resize(g, height){
+      g.height = height;
+      g.box.style.height = (height * PX_PER_MM) + 'px';
+      g.box.querySelector('.fig-height-label').textContent = height + ' mm';
+    }
+    function move(ev){
+      var g = gesture;
+      if(!g || ev.pointerId !== g.down.pointerId) return;
+      if(g.resize){
+        var delta = (ev.clientY - g.down.clientY) / (PX_PER_MM * g.scale);
+        resize(g, Math.max(15, Math.min(120, Math.round(g.original + delta))));
+        return;
+      }
+      g.point = ev;
+      if(!customDrag){
+        if(Math.abs(ev.clientX - g.down.clientX) <= 4 && Math.abs(ev.clientY - g.down.clientY) <= 4) return;
+        startDrag({kind:'move-figitem', flowIdx:g.flowIdx, itemIdx:g.itemIdx, label:'그림'}, g.down);
+        frame = requestAnimationFrame(scrollAtEdge);
+      }
+      onDragMove(ev);
+    }
+    function finish(cancelled){
+      var g = gesture, drag = customDrag;
+      if(!g) return;
+      gesture = null;
+      cancelAnimationFrame(frame);
+      cancelDrag();
+      // Pointer capture sends a click to the source even after moving it.
+      // A normal click should still open the native figure settings dialog.
+      suppressClick = !!drag || g.resize || cancelled;
+      // Escape may arrive well before the pointer is released.
+      if(suppressClick && !cancelled) setTimeout(function(){ suppressClick = false; }, 0);
+      try {
+        if(g.resize){
+          g.box.classList.remove('resizing');
+          if(cancelled) resize(g, g.original);
+          else if(g.height !== g.original){
+            var layout = figureLayout(STATE.flow);
+            var index = STATE.flow[g.flowIdx].items[0].index;
+            layout.find(function(group){ return group.indices[0] === index; }).heightMm = g.height;
+            saveLayout(layout);
+          }
+        } else if(!cancelled && drag){
+          // Only copy the arrays we reorder. Image data stays in the WebView.
+          var draft = STATE.flow.map(function(entry){
+            return entry.type === 'figure' ? {...entry, items:entry.items.slice()} : entry;
+          });
+          if(applyFigureDrop(drag, draft)) saveLayout(figureLayout(draft));
+        }
+      } finally {
+        pages.dispatchEvent(new CustomEvent('figuregestureend'));
+      }
+    }
+    function release(ev){
+      if(gesture && ev.pointerId === gesture.down.pointerId) finish(false);
+    }
+    ['pointer','mouse'].forEach(function(prefix){
+      pages.addEventListener(prefix + 'down', begin);
+      document.addEventListener(prefix + 'move', move);
+      document.addEventListener(prefix + 'up', release);
+    });
+    pages.addEventListener('figuregesturecancel', function(){ finish(true); });
+    function cancelPointer(ev){
+      if(gesture && ev.pointerId === gesture.down.pointerId) finish(true);
+    }
+    pages.addEventListener('lostpointercapture', cancelPointer);
+    document.addEventListener('pointercancel', cancelPointer);
+    document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape') finish(true); });
+    window.addEventListener('blur', function(){ finish(true); });
+    pages.addEventListener('click', function(ev){
+      if(suppressClick || ev.target.closest('.resize-handle')){
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    }, true);
+    return function(){ return gesture !== null; };
   }
 
   // ---------- drag & drop ----------
@@ -1354,6 +2142,8 @@
   function dragValidGap(gapEl){
     var gapIdx = parseInt(gapEl.dataset.gapIdx, 10);
     var scope = gapEl.dataset.gapScope;
+    // The native writer always places its abstract first and CSV tables last.
+    if(embedded && (scope !== 'outside' || gapIdx < 0 || STATE.flow[gapIdx - 1]?.type === 'table')) return false;
     if(customDrag.flowIdx != null && !sourceMoveAllowed(customDrag.flowIdx,gapIdx,
         customDrag.kind==='move-subsection' ? unitEnd(customDrag.flowIdx)-customDrag.flowIdx : 1)) return false;
     // the anchors touching the block being dragged are no-ops — don't offer them
@@ -1407,6 +2197,18 @@
     document.body.appendChild(ghost);
     customDrag.ghost = ghost;
     document.body.classList.add('dragging-block');
+    if(embedded){
+      // Keep only section boundaries and figure edges, ignoring duplicate
+      // anchors from the continuation of a paragraph onto another sheet.
+      var seen = new Set();
+      customDrag.gaps = Array.from(document.querySelectorAll('#pages .gap')).filter(function(gap){
+        var idx = gap.dataset.gapIdx;
+        if(seen.has(idx) || !dragValidGap(gap)) return false;
+        seen.add(idx);
+        gap.classList.add('figure-gap');
+        return true;
+      });
+    }
     if(sourceEl && sourceEl.setPointerCapture && ev.pointerId != null){
       try { sourceEl.setPointerCapture(ev.pointerId); } catch(e){ /* not fatal */ }
     }
@@ -1450,8 +2252,8 @@
     customDrag.mergeTarget = null;
     // nearest valid gap by vertical distance (horizontal only breaks ties across pages)
     var best = null, bestDist = Infinity;
-    document.querySelectorAll('.gap').forEach(function(g){
-      if(!dragValidGap(g)) return;
+    (customDrag.gaps || document.querySelectorAll('.gap')).forEach(function(g){
+      if(!customDrag.gaps && !dragValidGap(g)) return;
       var r = g.getBoundingClientRect();
       var dy = Math.abs(y - (r.top + r.bottom) / 2);
       var outside = (x < r.left - 40 || x > r.right + 40) ? 100000 : 0;
@@ -1476,6 +2278,7 @@
   function cancelDrag(){
     if(!customDrag) return;
     if(customDrag.ghost) customDrag.ghost.remove();
+    if(customDrag.gaps) customDrag.gaps.forEach(function(g){ g.classList.remove('figure-gap'); });
     document.body.classList.remove('dragging-block');
     document.querySelectorAll('.gap.over,.gap.home').forEach(function(g){ g.classList.remove('over','home'); });
     document.querySelectorAll('.merge-zone.hot').forEach(function(z){ z.classList.remove('hot'); });
@@ -1483,12 +2286,31 @@
   }
 
   // pull one item out of its figure; returns the item and drops the entry if it empties
-  function detachFigItem(flowIdx, itemIdx){
-    var src = STATE.flow[flowIdx];
+  function detachFigItem(flowIdx, itemIdx, flow){
+    flow = flow || STATE.flow;
+    var src = flow[flowIdx];
     var item = src.items.splice(itemIdx, 1)[0];
     var removed = false;
-    if(!src.items.length){ STATE.flow.splice(flowIdx, 1); removed = true; }
+    if(!src.items.length){ flow.splice(flowIdx, 1); removed = true; }
     return {item: item, removed: removed, height: src.heightMm};
+  }
+  // Both editors use the same drop rules. The native view applies them to
+  // a draft until the host accepts the layout and sends an updated snapshot.
+  function applyFigureDrop(drag, flow, beforeChange){
+    if(!drag.moved || !flow[drag.flowIdx] || drag.targetIsHome) return false;
+    var target = drag.mergeTarget && flow[drag.mergeTarget.flowIdx];
+    if(drag.mergeTarget ? !target || target.items.length > 1 : drag.targetGapIdx == null) return false;
+    if(beforeChange) beforeChange();
+    var det = detachFigItem(drag.flowIdx, drag.itemIdx || 0, flow);
+    if(target){
+      target.items.splice(drag.mergeTarget.side === 'left' ? 0 : 1, 0, det.item);
+    } else {
+      // Moving one half of a pair to a line makes it a separate figure.
+      var at = drag.targetGapIdx;
+      if(det.removed && drag.flowIdx < at) at -= 1;
+      flow.splice(at, 0, {type:'figure', id:'f'+Date.now(), heightMm:det.height || 30, items:[det.item]});
+    }
+    return true;
   }
   function onDragEnd(){
     if(!customDrag) return;
@@ -1496,20 +2318,14 @@
     cancelDrag();                    // clears state first, so the twin event no-ops
     if(!drag.moved) return;          // a plain click on the handle isn't a move
 
-    // dock onto another figure's side -> the two become a \ReportFigurePair
-    if(drag.mergeTarget){
-      var tgt = STATE.flow[drag.mergeTarget.flowIdx];
-      if(!tgt || tgt.items.length > 1) return;
-      snapshot();
-      var moved = detachFigItem(drag.flowIdx, drag.itemIdx || 0);
-      tgt.items.splice(drag.mergeTarget.side === 'left' ? 0 : 1, 0, moved.item);
-      renderAll();
+    if(drag.kind === 'move-figitem'){
+      if(applyFigureDrop(drag, STATE.flow, snapshot)) renderAll();
       return;
     }
     if(drag.targetGapIdx == null) return;
     if(drag.targetIsHome) return;    // released over its own slot — leave everything alone
     var gapIdx = drag.targetGapIdx;
-    if(drag.kind !== 'move-figitem') snapshot();
+    snapshot();
     if(drag.kind === 'new-pagebreak'){
       STATE.flow.splice(gapIdx, 0, {type:'pagebreak',id:'p'+Date.now()});
     } else if(drag.kind === 'new-subsection'){
@@ -1527,17 +2343,6 @@
     } else if(drag.kind === 'new-figure'){
       STATE.flow.splice(gapIdx, 0, {type:'figure', id:'f'+Date.now(), heightMm:40,
         items:[{path:'figures/image.png', caption:'Caption'}]});
-    } else if(drag.kind === 'move-figitem'){
-      // moving a figure item to an anchor: it becomes a figure of its own, which
-      // also means dragging one half of a pair out simply splits the pair
-      var sIdx = drag.flowIdx;
-      if(!STATE.flow[sIdx]) return;
-      snapshot();
-      var det = detachFigItem(sIdx, drag.itemIdx || 0);
-      var at = gapIdx;
-      if(det.removed && sIdx < at) at -= 1;
-      STATE.flow.splice(at, 0, {type:'figure', id:'f'+Date.now(),
-                                heightMm: det.height || 30, items:[det.item]});
     } else {
       var from = drag.flowIdx;
       if(!STATE.flow[from]) return;
@@ -1766,13 +2571,14 @@
       savedJson = snapshot;
       lastSavedLabel = '마지막 저장: ' + stamp;
       updateSaveState();
-      showToast('저장됨 — ' + stamp);
+      showToast('저장됨 — ' + stamp, true);
     }catch(e){
       showToast('저장 실패: ' + ((e && e.message) || e));   // stays dirty on failure
     }
   });
-  function showToast(msg){
+  function showToast(msg, success){
     var t = document.getElementById('toast');
+    t.classList.toggle('success', !!success);
     t.textContent = msg; t.hidden = false;
     clearTimeout(showToast._t);
     showToast._t = setTimeout(function(){ t.hidden = true; }, 4000);
@@ -1797,3 +2603,5 @@
   renderAll();
 })();
 </script>
+</body>
+</html>

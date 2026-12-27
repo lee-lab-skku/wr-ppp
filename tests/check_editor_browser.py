@@ -78,8 +78,15 @@ window.addEventListener('load', function(){ setTimeout(async function(){
   probe.remove();
 
   // --- view modes ------------------------------------------------------
+  var help = document.getElementById('editorHelp');
+  document.getElementById('helpBtn').click();
+  key('e', {ctrlKey:true});
+  OUT.helpIsModal = help.open && !!document.querySelector('#viewToggle [data-mode="hybrid"][aria-pressed="true"]');
+  help.querySelector('button').click();
+  OUT.helpClosed = !help.open;
   OUT.hybridPages = document.querySelectorAll('.page').length;
   key('e', {ctrlKey:true});
+  OUT.renderedSelected = !!document.querySelector('#viewToggle [data-mode="rendered"][aria-pressed="true"]');
   OUT.renderedPages = document.querySelectorAll('.page').length;
   OUT.renderedNoHandles = document.querySelectorAll('.drag-handle').length === 0;
   key('e', {ctrlKey:true});
@@ -176,6 +183,8 @@ CHECKS = [
     ('\\qty unit renders',            lambda o: o['inlineUnit']),
     ('siunitx variants render',       lambda o: o['inlineSi']),
     ('LaTeX quotes render',           lambda o: o['inlineQuote']),
+    ('help blocks editor shortcuts and closes', lambda o: o['helpIsModal'] and o['helpClosed']),
+    ('toolbar tracks keyboard mode changes', lambda o: o['renderedSelected']),
     ('rendered view paginates',       lambda o: o['renderedPages'] >= o['hybridPages']),
     ('hybrid view is continuous',     lambda o: o['hybridPages'] == 1),
     ('rendered view hides handles',   lambda o: o['renderedNoHandles']),

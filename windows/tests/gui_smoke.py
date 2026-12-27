@@ -19,6 +19,14 @@ with tempfile.TemporaryDirectory() as temp:
     assert set(app.settings) == {'pdf_output', 'tex_bin'}
     assert len(app.write_tab.master.tabs()) == 2
     app.fields['title'].set('한글 보고서 & test')
+    assert app.write_actions.winfo_manager() and not app.settings_actions.winfo_manager()
+    app.tabs.select(app.settings_tab)
+    root.update()
+    assert app.settings_actions.winfo_manager() and not app.write_actions.winfo_manager()
+    app.tabs.select(app.write_tab)
+    root.update()
+    assert app.write_actions.winfo_manager() and not app.settings_actions.winfo_manager()
+    assert app.fields['title'].get() == '한글 보고서 & test'
     app.form_file = Path(temp) / 'report.wr.json'
     app.texts['Progress'].insert('1.0', '## 변환 확인\n\n- **완료**')
     app.preview_latex()
@@ -27,6 +35,8 @@ with tempfile.TemporaryDirectory() as temp:
     assert app.editor_tabs.index(app.editor_tabs.select()) == 4
     source = app.save_report()
     assert source.is_file()
+    assert app.writer_mode.get() == app.form_file.name
+    assert str(app.form_file) in root.title()
     assert r'한글 보고서 \& test' in source.read_text(encoding='utf-8')
     assert app.form_file.is_file()
     original = Path(temp) / 'existing.tex'

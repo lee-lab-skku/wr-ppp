@@ -29,6 +29,8 @@ Run these commands from the repository root:
 
 If the Python launcher is unavailable, specify an interpreter with `Windows-Setup.ps1 -Python 'C:\Python313\python.exe'`.
 Setup creates or reuses the repository's `.venv` and finishes without interactive prompts.
+If you already have a source checkout, run `.\.venv\Scripts\python.exe -m pip install -r .\windows\requirements.txt` once to add the WebView2 bindings.
+The integrated preview requires the Microsoft Edge WebView2 Runtime. If it is unavailable, **작성** (Write), saving and PDF generation remain available.
 An existing non-Windows virtual environment is preserved and reported as an error; rename it before retrying.
 TinyTeX is a separate TeX distribution, not a package included with Python.
 `install-tex.ps1` installs it under the project's `.runtime/TinyTeX`.
@@ -48,17 +50,105 @@ An existing `WR_CONFIG` environment variable is preserved.
 
 ## Write a Report
 
+Use the left navigation to switch between **보고서 작성** (Write) and **설정** (Settings).
+The top bar switches between **작성** (Write), **분할** (Split, the default) and **미리보기** (Preview). It also provides **저장** (Save) and **PDF 생성** (Generate PDF).
+On the Settings screen, **설정 저장** saves the configuration.
+The Windows app and visual editor use the [VIA UI preset](https://github.com/tom20250714/VIA-UI/tree/f08d7896206fdd6a205577a4d55bed9b64dbbfcf).
+
+### Integrated A4 preview
+
+Write on the left and review the A4 sheets on the right. Drag the divider to resize the panes.
+Collapse **기본 정보** with **접기** for more space and use the formatting buttons for headings, bold, italics, lists and math.
+The preview refreshes about 300 ms after typing stops. It reads the current form in memory without saving files, starting a server or running TeX.
+In a new report or a `.wr.json` form, click the title, author, team, abstract or a section's body on the A4 sheet to edit it directly.
+The input contains the original Markdown for that section, even if it spans several pages. Changes appear in the native form as you type.
+Click **완료**, click outside the editor or press Ctrl+Enter to finish. Press Esc or **취소** to restore the text from when you opened the editor.
+Click a section's heading bar to jump to its native writing tab, returning to Split if needed.
+Use **−**, **+** or **폭 맞춤** (Fit width) to change the scale. The estimated page count turns red above two pages.
+Check the actual page count and layout in the generated PDF, especially when using custom Markdown styles.
+
+Use the **그림** menu above the sheet to add figures or open the attachment list.
+Drag a figure onto a highlighted line between sections or figures to move it. Hold it near the top or bottom edge to scroll between pages.
+Drop it onto the left or right half of another single figure to place them side by side. Drag either member back to a line to separate them.
+Drag the bottom handle of a single figure to change its height (15–120 mm). Pairs use a fixed height of 35 mm and retain each original height when split.
+Click a figure to edit its caption or move an existing pair together. To undo or redo a placement, use **그림** or Ctrl+Z / Ctrl+Y with the A4 sheet focused.
+Use **저장** to keep text and layout edits. Adding a new image also saves the form.
+
+The preview displays local PNG and JPEG figures up to a combined 12 MiB per refresh. PDF figures and unavailable or oversized images use placeholders.
+When editing an existing `.tex` file, the A4 sheet is read-only. Edit the source in the LaTeX tab. For unsupported layouts, use **PDF 생성**.
+
+### Appearance
+
+In **설정 → 화면 테마**, choose **라이트** or **다크**. The change applies immediately and persists on this PC.
+It covers the writer, AI pane, A4 workspace and editing popups. Paper and exported PDFs retain their print colors.
+
+### AI writing assistant
+
+Open **설정 → AI 계정 관리** or use **계정 관리** in the **✦ AI 작성** pane. A new installation selects **ChatGPT**. A saved preference takes priority.
+Choose a provider, select a model and click **기본 AI로 사용**. The app saves the last provider and its model choices in local settings.
+Opening the pane checks the selected connection and model list without sending report text. Requests never switch providers automatically.
+
+#### Connect without a CLI
+
+- **ChatGPT** uses [Sign in with ChatGPT for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source).
+  Click **Continue with ChatGPT**, finish sign-in and approve use of your plan in your system browser, then return to Weekly Report.
+  The browser redirects to a temporary listener at `127.0.0.1` on this PC. This flow has its own login and cannot import existing ChatGPT conversations.
+  Eligible requests consume your ChatGPT plan allowance or credits. Review limits under [사용량 관리](https://chatgpt.com/settings/usage).
+  Account and workspace eligibility can vary. A sign-in without plan permission leaves drafting disabled for that connection.
+  Select a saved account or **다른 계정 추가** to switch accounts. **로그아웃** attempts to revoke the session and clears local tokens for the selected account.
+  The registration and its account label remain for future sign-ins. If revocation fails, disconnect the app in ChatGPT settings.
+- **OpenAI API** and **Claude API** use your own API key, with separate API billing. Enter the key in the masked field and click **키 등록**.
+  The app verifies model-list access before saving or replacing the key. **키 삭제** removes the local copy. Revoke a key in the provider's console.
+
+The app protects direct login records and API keys with Windows user-scoped DPAPI under `%LOCALAPPDATA%\WeeklyReport\credentials`.
+Source and packaged builds share this Windows user's credential store. Report files, chat history and app settings contain no authentication tokens or keys.
+For direct connections, **자동** selects the first model shown in the list. The ChatGPT picker follows the account catalog. API key pickers prioritize smaller writing models.
+
+#### Optional CLI connections
+
+You can also select an installed [Codex CLI](https://developers.openai.com/codex/app-server/) or [Claude Code CLI](https://code.claude.com/docs/en/headless).
+The CLIs are separate from the Windows package. Sign in through the CLI before using these options.
+On Windows, the app looks for the native executables on PATH, the native binary in the npm Codex install, or Claude Code in `~/.local/bin`.
+The tested versions are Codex 0.163.0 and Claude Code 2.1.235. Other CLI versions may lack required options.
+Use **연결 정보** to see the authentication method reported by the CLI and refresh model choices after changing accounts.
+You can also check in PowerShell with `codex login status` or `claude auth status`. API credentials configured for the CLI can affect billing.
+
+- **Codex** lists the signed-in account's available text models. **자동** follows its current default. A specific choice is rechecked before sending.
+- **Claude Code** offers the CLI default and [model aliases](https://code.claude.com/docs/en/model-config). Available versions and permissions depend on the CLI and account.
+
+#### Review and apply a suggestion
+
+1. Select a phrase in the writing area or an A4 body editor and press Ctrl+K. Or open the assistant and choose **선택 영역**, **현재 항목**, **보고서 전체**, or **질문만**.
+2. Choose a service and **모델**. Type a question or use a quick prompt. The summary, two-page and figure prompts select the whole form. **내용 확인** previews the materials and final request before submission.
+3. Click **전송** or press Ctrl+Enter to send. The pane displays the current step, elapsed time and incoming response. You can continue editing, hide the pane or click **중지** to cancel.
+4. Review **원문** and **제안**. Choose **적용** or **전체 적용** to update the form and the A4 sheet, **거절** to discard the suggestion, or **다시 요청** to revise the prompt. The assistant checks the target for intervening edits. Use **AI 수정 되돌리기** to undo the last accepted change, and **저장** to save the report.
+
+In whole-report mode the request includes text fields, figure descriptions, sizes and placements, and attached table contents. It omits image bytes and attachment paths.
+Proposals can rearrange or pair figures and revise captions and existing table cells. AI length suggestions use the preview estimate. Check the final PDF.
+In source mode **LaTeX 검토** sends the current source as text for advice only.
+Use **＋ 참고 보고서** to include an earlier report. This reads text from a selected `.wr.json`, PDF, Markdown, text or LaTeX file. Remove it to stop including it in later requests.
+
+Check **이전 대화 포함** to include up to four previous question and answer pairs for the same provider and scope. Conversations are kept in memory by default.
+Use **•••** to customize writing guidelines and optionally save the latest 40 exchanges for each report in plain text under `.runtime/ai-chat` in the application state directory.
+This history is separate from the report. **현재 대화 지우기** removes the current report's local conversation. Provider retention policies apply separately.
+
+### Saving and attachments
+
 Enter the title, author, project, abstract, and PPP content in the report form.
 You can add figures and CSV tables.
 Choose whether each figure appears after the abstract, Progress, Problems, or Plans.
 Figures saved by earlier versions without position information appear after Plans.
 Saving creates `.wr.json` data and generated `.wr.tex` source.
-Figures are copied into the report's relative `figures` directory.
+Adding a figure saves the form and copies the original into the report's relative `figures` directory.
 If an image referenced by `\ReportFigure` or `\ReportFigurePair` is unavailable, the shared template renders a placeholder with its expected path, as in the Docker workflow.
 This does not make missing files in raw `\includegraphics` commands optional.
 Use a separate directory for each report; its name determines the PDF filename.
 
-The **Visual editor** button saves the current form and opens an A4 preview in the default browser.
+### Optional browser editor
+
+The **브라우저 편집기** button saves the current form and opens the full visual editor in the default browser.
+Select **도움말** (Help) for block placement and keyboard shortcuts.
+On narrow screens the block palette moves above the report, and you can scroll the A4 sheet horizontally.
 Text edits immediately affect the displayed height and are saved to `.wr.json` and `.wr.tex` after approximately 300 ms.
 Add images by dropping or selecting them, adjust a single figure's height from 15 to 120 mm, or place two figures side by side.
 Original images are stored in the report's `figures` directory.
@@ -77,6 +167,8 @@ The native form, file saving, and PDF generation remain available, and browser e
 Line and page breaks may differ between the browser preview and the generated PDF; inspect the final PDF.
 The preview renders mathematics with KaTeX loaded from cdnjs; without network access it shows the TeX source instead, while editing, saving, and PDF generation still work offline.
 
+### Formatting and source editing
+
 Use `$a+b$` for inline mathematics and `$$E=mc^2$$` for display mathematics.
 Characters such as `%`, `&`, and `_` outside math are handled automatically.
 Unclosed math expressions and file or document manipulation commands are rejected when saving.
@@ -84,7 +176,7 @@ Unclosed math expressions and file or document manipulation commands are rejecte
 The abstract and PPP input fields support Markdown.
 `## Heading` creates an unnumbered heading, `- Item` a bulleted list, and `1. Item` a numbered list.
 `**bold**`, `*italic*`, `` `code` ``, and `[label](https://example.com)` are converted to their LaTeX equivalents.
-Use **Markdown &rightarrow; LaTeX** to inspect the result in the LaTeX tab.
+Use **LaTeX 변환** to inspect the result in the LaTeX tab.
 The same conversion runs when saving or building a PDF.
 Raw LaTeX entered into Markdown fields is treated as text.
 
@@ -96,9 +188,8 @@ Pipe tables are converted regardless of the style-lock setting.
 Markdown image paths do not import files automatically; the generated output marks them as requiring attachment.
 Use **Add figure** to select the actual files.
 
-The formatting toolbar supports font families (default, serif, sans serif, and monospace), sizes from 8 to 16 pt, bold, italic, underline, strike-through, code, links, bullets, numbered lists, and three heading levels.
-Select text within one paragraph before applying character formatting.
-Formatting is stored in the report data and rendered within the shared LaTeX template.
+The native formatting buttons insert Markdown into the current section. Select text before applying inline formatting or place the cursor where you want to type.
+Formatting stays in the report data and is converted with the shared LaTeX template.
 
 Open an existing `.tex` file in source-editing mode to preserve its comments and custom code.
 Arbitrary LaTeX is not converted back into form fields, and form values are not applied in source-editing mode.
