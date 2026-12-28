@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
@@ -32,7 +33,7 @@ class AccountPanelTests(unittest.TestCase):
         self.network = self.enterContext(patch.object(ai_api, 'request_json', side_effect=self.respond))
         self.stream = self.enterContext(patch.object(ai_api, 'stream_responses'))
         self.info = self.enterContext(patch('wr.ai_accounts.messagebox.showinfo'))
-        self.enterContext(patch('wr.ai_accounts.messagebox.askyesno', return_value=True))
+        self.confirm = self.enterContext(patch('wr.ai_accounts.messagebox.askyesno', return_value=True))
         self.errors = []
         self.root = tk.Tk()
         self.root.withdraw()
@@ -192,6 +193,63 @@ class AccountPanelTests(unittest.TestCase):
             self.assertFalse(self.ui.catalogs.get(name))
         self.stream.assert_not_called()
         self.login.assert_not_called()
+
+    def test_api_history_survives_restart_but_not_a_key_replacement_in_another_window(self):
+        from wr import ai_api, ai_panel
+
+        name = 'OpenAI API'
+        ref, _ = ai_api.openai.register('sk-proj-first', threading.Event())
+        self.ui.provider.set(name)
+        self.ui._provider_changed()
+        self.wait()
+        self.ui._content('첫 질문')
+        self.stream.return_value = '첫 계정 답변'
+        self.ui.send()
+        self.wait()
+        self.assertEqual(self.ui.history[-1]['identity'], ref)
+        self.app.form_file = self.temp / 'draft.wr.json'
+        self.app.config['ai_save_history'] = True
+        self.app.save_report()
+
+        # A fresh panel loads the report's saved history and the same vault.
+        self.ui = ai_panel.AiPanel(self.app.panes, self.app)
+        self.ui.document_changed()
+        self.ui.activate()
+        self.wait()
+        self.assertEqual(self.ui._recent(), [('첫 질문', '첫 계정 답변')])
+        self.ui.include_history.set(True)
+        self.ui._content('두 번째 질문')
+        self.assertIn('첫 계정 답변', self.ui.prepare()[2])
+
+        # Another instance registers a new key while this draft is open.
+        replacement, _ = ai_api.openai.register('sk-proj-second', threading.Event())
+        self.assertNotEqual(ref, replacement)
+        self.stream.reset_mock()
+        self.network.reset_mock()
+        self.ui.activate()
+        self.ui.send()
+        self.wait()
+        self.network.assert_not_called()
+        self.stream.assert_not_called()
+        self.assertIn('변경', self.ui.log.get('1.0', 'end'))
+        self.assertEqual(self.ui.composer.get('1.0', 'end-1c'), '두 번째 질문')
+        self.confirm.return_value = False
+        win = self.ui.accounts()
+        self.assertTrue(win.apply.instate(['disabled']))
+        self.assertEqual(self.ui.identities[name], ref)
+        self.confirm.return_value = True
+        win.show()
+        self.wait(win)
+        win.close()
+        self.wait()
+        self.assertEqual(self.ui.identities[name], replacement)
+        self.assertFalse(self.ui._recent())
+        self.assertFalse(self.ui.include_history.get())
+        self.ui.send()
+        self.wait()
+        self.stream.assert_called_once()
+        self.assertNotIn('첫 계정 답변', self.stream.call_args.args[2]['input'])
+        self.assertEqual(self.ui.history[-1]['identity'], replacement)
 
 
 if __name__ == '__main__':

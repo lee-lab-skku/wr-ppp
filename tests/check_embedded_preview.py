@@ -46,6 +46,7 @@ try {
   render(true);
   checks.fit = pane.scrollWidth === pane.clientWidth && messages.at(-1).zoom < 50;
   checks.pages = messages.at(-1).count === sheet.children.length && sheet.children.length > 2;
+  checks.pageSnapshot = messages.at(-1).document === documentId && messages.at(-1).revision === revision;
   checks.a4 = Array.from(sheet.children).every(page => Math.abs(page.offsetHeight - 840 * 297 / 174) < 2);
   const paragraphs = Array.from(sheet.querySelectorAll('[data-section="progress"] p'));
   checks.allText = paragraphs.map(p => p.textContent).join('').match(/한글/g).length === 7000;
@@ -58,7 +59,8 @@ try {
   const pageCount = sheet.children.length;
   send({type:'zoom',value:100});
   checks.zoom = pane.scrollWidth > pane.clientWidth && messages.at(-1).zoom === 100 &&
-    messages.at(-1).count === pageCount;
+    messages.at(-1).count === pageCount && messages.at(-1).document === documentId &&
+    messages.at(-1).revision === revision;
   pane.scrollTop = 180;
   state.title = '수정된 제목';
   render(false);
@@ -210,6 +212,10 @@ try {
   const resized = drag(resize, to);
   checks.resizeAtFit = resized.length === 2 && isGroup(resized[0], 'after_progress', 0) &&
     resized[0].heightMm === 60 && resized[1].heightMm === 29;
+  const beforeReset = messages.length;
+  send({type:'reset'});
+  send({type:'zoom', value:100});
+  checks.noPagesAfterReset = messages.length === beforeReset;
 } catch (error) { checks.error = String(error); }
 document.body.append('@@' + JSON.stringify(checks) + '@@');
 </script>

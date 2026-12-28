@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -48,6 +49,88 @@ class EditorGuiTests(unittest.TestCase):
         values = json.loads(self.app.form_file.read_text(encoding='utf-8'))
         self.assertEqual(values['title'], 'Browser')
         self.assertEqual(values['extra'], {'retain': True})
+
+    def test_browser_view_saves_preserve_assistant_until_report_changes(self):
+        ai = self.app.ai
+        ai._content('아직 전송하지 않은 질문')
+        ai.reference = '참고한 보고서'
+        document = self.app.preview.document
+        undo = ai.undo = (document, {'title': ('Before', 'Original')})
+        running = ai.cancel = threading.Event()
+        # Opening the browser and switching views both save the same state.
+        for _ in range(2):
+            self.backend.save(self.state)
+            self.app.apply_visual_values(self.update())
+            self.assertEqual(self.app.preview.document, document)
+            self.assertEqual(ai.composer.get('1.0', 'end-1c'), '아직 전송하지 않은 질문')
+            self.assertEqual(ai.reference, '참고한 보고서')
+            self.assertIs(ai.undo, undo)
+            self.assertIs(ai.cancel, running)
+            self.assertFalse(running.is_set())
+
+        self.state['title'] = 'Browser edit'
+        self.backend.save(self.state)
+        self.app.apply_visual_values(self.update())
+        self.assertEqual(self.app.fields['title'].get(), 'Browser edit')
+        self.assertTrue(running.is_set())
+        self.assertIsNone(ai.undo)
+        self.assertNotEqual(self.app.preview.document, document)
+
+    def test_unchanged_browser_save_preserves_unsaved_native_input(self):
+        self.app.fields['title'].set('Still editing')
+        self.backend.save(self.state)
+        self.app.apply_visual_values(self.update())
+        self.app.save_report()
+        self.assertEqual(self.update()[1]['title'], 'Still editing')
+
+    def test_ai_page_estimate_requires_current_document_and_render(self):
+        from wr.ai_document import WHOLE
+        preview = self.app.preview
+        self.root.update()
+        self.app.ai.scope.set(WHOLE)
+
+        def publish():
+            # Drive the native render without starting a WebView or a timer.
+            with patch.object(preview, 'after', return_value=None):
+                preview._capture()
+                preview.future.result(timeout=5)
+                preview._publish()
+            return {'type': 'pages', 'document': preview.document, 'revision': preview.revision,
+                    'count': 4, 'zoom': 80}
+
+        def prompt():
+            return self.app.ai.prepare()[2]
+
+        first = publish()
+        preview._receive(first)
+        self.assertIn('예상 분량은 4쪽', prompt())
+        self.app.view_mode.set('write')
+        self.app.change_view()
+        self.app.texts['Progress'].insert('1.0', '수정 중')
+        self.assertNotIn('예상 분량은', prompt())  # Before the Tk event loop runs.
+        self.root.update()
+        preview._receive(first)
+        self.assertEqual(preview.page_count, 0)
+        self.assertNotIn('예상 분량은', prompt())
+
+        second = publish()
+        preview._receive(first)
+        self.assertEqual(preview.page_count, 0)
+        preview._receive(second)
+        self.assertEqual(preview.page_count, 4)
+        with patch('wr.gui.messagebox.askyesno', return_value=True):
+            self.app.new_report()
+        self.app.ai.scope.set(WHOLE)
+        preview._receive(second)
+        self.assertNotIn('예상 분량은', prompt())
+        third = publish()
+        preview._receive({**third, 'document': second['document']})
+        self.assertEqual(preview.page_count, 0)
+        preview._receive({**third, 'count': 1})
+        self.assertIn('예상 분량은 1쪽', prompt())
+        preview.host.inbox.put(json.dumps({'type': 'edit', 'document': preview.document,
+                                           'field': 'progress', 'before': '', 'value': '새 내용'}))
+        self.assertNotIn('예상 분량은', prompt())
 
     def test_unsaved_gui_text_is_not_overwritten_by_browser_callback(self):
         from report_editor.persistence import ConflictError

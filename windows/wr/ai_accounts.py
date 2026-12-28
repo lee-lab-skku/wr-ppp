@@ -197,6 +197,13 @@ class Accounts(tk.Toplevel):
                 self._show_chatgpt()
             elif name in KEYS:
                 self._show_key()
+                ref = PROVIDERS[name].registration_id()
+                previous = self.panel.identities.get(name)
+                if ref != previous:
+                    if ref and previous is not None and not messagebox.askyesno(
+                            'API 키 변경 확인', f'다른 창에서 {name} 키가 변경되었습니다. 새 키를 사용할까요?', parent=self):
+                        raise RuntimeError('새 키를 사용하려면 계정 관리에서 키 변경을 확인하세요.')
+                    self.panel.reset_identity(name, ref)
             else:
                 self._show_cli()
             ready = PROVIDERS[name].detect()
@@ -278,10 +285,11 @@ class Accounts(tk.Toplevel):
     def refresh(self):
         name = self.provider.get()
         provider = PROVIDERS[name]
+        options = {'account': self.panel.identities[name]} if name in KEYS else {}
 
         def query(stop, status):
             auth = []
-            items = provider.list_models(stop, on_auth=auth.append)
+            items = provider.list_models(stop, on_auth=auth.append, **options)
             return items, auth[0] if auth else name
 
         def done(result):
@@ -320,8 +328,9 @@ class Accounts(tk.Toplevel):
             self.message.set('등록할 API 키를 입력하세요.')
             return
 
-        def done(items):
-            self._invalidate()
+        def done(result):
+            ref, items = result
+            self.panel.reset_identity(name, ref)
             self.panel.catalogs[name] = items
             self.panel.auth[name] = 'API 키 인증'
             self.show('키를 확인하고 Windows 계정에 암호화해 저장했습니다.')

@@ -28,7 +28,9 @@ class ApiTests(unittest.TestCase):
         self.stop = threading.Event()
         self.https = self.enterContext(patch.object(ai_api.http.client, 'HTTPSConnection'))
         self.vault = self.enterContext(patch.object(ai_api, 'ai_vault'))
+        self.ref = '1' * 32
         self.vault.read.side_effect = lambda name: {
+            'registration_id': self.ref,
             'key': 'sk-ant-api03-example' if name == 'anthropic' else 'sk-proj-example'}
         self.requests = self.https.return_value.request
         self.response = self.https.return_value.getresponse
@@ -40,15 +42,30 @@ class ApiTests(unittest.TestCase):
                             {'id': 'gpt-5'}, {'id': 'gpt-5-mini'}, {'id': 'gpt-5-mini'}, {'id': 'bad\nkey'}],
                    'has_more': True, 'last_id': 'gpt-5-mini'}
         self.response.side_effect = [Response(choices), Response({'data': [{'id': 'o4-mini'}]})]
-        items = ai_api.openai.register(' sk-proj-fake ', self.stop)
+        ref, items = ai_api.openai.register(' sk-proj-fake ', self.stop)
         self.assertEqual([k for k, _ in items], ['gpt-5-mini', 'o4-mini', 'gpt-5'])
-        self.vault.write.assert_called_once_with('openai', {'key': 'sk-proj-fake'})
+        self.assertRegex(ref, r'^[0-9a-f]{32}$')
+        self.vault.write.assert_called_once_with('openai', {'key': 'sk-proj-fake', 'registration_id': ref})
         self.vault.read.assert_not_called()
         self.assertEqual(self.https.call_args.args[0], 'api.openai.com')
         self.assertEqual(self.requests.call_args.args, ('GET', '/v1/models?after=gpt-5-mini'))
         for call in self.requests.call_args_list:
             self.assertIsNone(call.kwargs['body'])
             self.assertEqual(call.kwargs['headers']['Authorization'], 'Bearer sk-proj-fake')
+
+    def test_missing_replaced_or_legacy_key_never_sends_a_request(self):
+        self.vault.read.side_effect = None
+        for provider, key in [(ai_api.openai, 'sk-proj-other'), (ai_api.anthropic, 'sk-ant-api03-other')]:
+            for record in [None, {'key': key}, {'key': key, 'registration_id': ''},
+                           {'key': key, 'registration_id': '2' * 32}]:
+                self.vault.read.return_value = record
+                with self.assertRaises(ai_api.ApiError) as error:
+                    provider.run('report and history', self.sent.append, self.stop, account=self.ref)
+                self.assertNotIn(key, str(error.exception))
+                with self.assertRaises(ai_api.ApiError):
+                    provider.list_models(self.stop, account=self.ref)
+        self.vault.write.assert_not_called()
+        self.https.assert_not_called()
 
     def test_prevent_wrong_key_origin_and_header_injection(self):
         for key in ('sk-ant-api03-example', 'sk-a\r\nX-fake:credential', 'sk-한글', ''):
@@ -87,8 +104,9 @@ class ApiTests(unittest.TestCase):
                          {'type': 'message', 'role': 'assistant', 'content': [
                              {'type': 'output_text', 'text': '문장 교정.'}]}]})),
         ]
-        result = ai_api.openai.run(prompt, self.sent.append, self.stop, model='gpt-5',
+        result = ai_api.openai.run(prompt, self.sent.append, self.stop, model='gpt-5', account=self.ref,
                                    on_status=self.stages.append)
+        self.vault.read.assert_called_once_with('openai')
         self.assertEqual(result, '문장 교정.')
         self.assertEqual(self.sent, ['문장', ' 교정', '.'])
         self.assertIn('응답 대기 중', self.stages)
@@ -109,11 +127,11 @@ class ApiTests(unittest.TestCase):
         self.response.side_effect = [
             Response({'data': [], 'has_more': True, 'last_id': 'x'}), Response(models),
             Response(models), Response(stream)]
-        items = ai_api.anthropic.list_models(self.stop, on_auth=self.stages.append)
+        items = ai_api.anthropic.list_models(self.stop, account=self.ref, on_auth=self.stages.append)
         self.assertEqual(self.stages, ['Anthropic API 키'])
         self.assertEqual(items, [('claude-haiku-4', 'Haiku'), ('claude-opus-5', 'Opus')])
         self.assertEqual(self.requests.call_args.args, ('GET', '/v1/models?after_id=x'))
-        result = ai_api.anthropic.run(prompt, self.sent.append, self.stop)
+        result = ai_api.anthropic.run(prompt, self.sent.append, self.stop, account=self.ref)
         self.assertEqual(result, '테스트')
         self.assertEqual(self.sent, ['테', '스트'])
         self.assertEqual(self.https.call_args.args[0], 'api.anthropic.com')
@@ -131,7 +149,7 @@ class ApiTests(unittest.TestCase):
         for provider, model in [(ai_api.openai, 'gpt-5-mini'), (ai_api.anthropic, 'claude-sonnet')]:
             self.response.return_value = Response({'data': [{'id': model}]})
             with self.assertRaisesRegex(ai_api.ApiError, '모델'):
-                provider.run('private', self.sent.append, self.stop, model='stale')
+                provider.run('private', self.sent.append, self.stop, account=self.ref, model='stale')
         self.assertEqual(self.requests.call_count, 2)
         self.assertNotIn('private', str(self.requests.call_args_list))
 
@@ -146,7 +164,7 @@ class ApiTests(unittest.TestCase):
             for end in ending:
                 self.response.side_effect = [Response({'data': [{'id': model}]}), Response(section + end)]
                 with self.assertRaises(ai_api.ApiError) as caught:
-                    provider.run('test', self.sent.append, self.stop)
+                    provider.run('test', self.sent.append, self.stop, account=self.ref)
                 self.assertNotIn('private', str(caught.exception))
 
     def test_oauth_form_and_whitelisted_codes(self):
@@ -181,7 +199,7 @@ class ApiTests(unittest.TestCase):
     def test_cancel_before_send_and_while_reading(self):
         self.stop.set()
         with self.assertRaisesRegex(ai_api.ApiError, '중지'):
-            ai_api.openai.run('test', self.sent.append, self.stop)
+            ai_api.openai.run('test', self.sent.append, self.stop, account=self.ref)
         self.https.assert_not_called()
         self.stop.clear()
         released = threading.Event()

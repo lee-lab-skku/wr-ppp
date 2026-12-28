@@ -15,7 +15,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import uuid
 
-from . import core, via, visual_editor
+from . import core, preview_data, via, visual_editor
 from .ai_panel import AiPanel
 from .live_preview import LivePreview
 from report_editor import TEMPLATE
@@ -374,17 +374,35 @@ class App(ttk.Frame):
         text = list(self.texts.values())[self.editor_tabs.index('current')]
         selected = text.tag_ranges('sel')
         start, end = selected or (text.index('insert'), text.index('insert'))
-        if marker.endswith(' '):
+        # Ctrl+A on Windows includes Tk's synthetic terminal newline.
+        if text.compare(end, '>', 'end-1c'):
+            end = text.index('end-1c')
+        block = marker.endswith(' ')
+        if block:
             start = text.index(f'{start} linestart')
-            content = text.get(start, end).replace('\n', '\n' + marker)
-            suffix = ''
-        else:
-            content = text.get(start, end)
-            suffix = marker
+        content = text.get(start, end)
+
+        def format_line(line):
+            # Inline Markdown cannot span lines. Keep blank lines, indentation
+            # and trailing spaces (Markdown hard breaks) outside the markers.
+            body = line.strip()
+            if selected and not body:
+                return line
+            if block:
+                return marker + line
+            leading, trailing = len(line) - len(line.lstrip()), len(line.rstrip())
+            return line[:leading] + marker + body + marker + line[trailing:]
+
+        replacement = '\n'.join(format_line(line) for line in content.split('\n'))
+        if replacement == content:
+            return
         text.edit_separator()
-        text.replace(start, end, marker + content + suffix)
+        text.replace(start, end, replacement)
         text.edit_separator()
-        text.mark_set('insert', f'{start}+{len(marker + content)}c')
+        offset = len(replacement)
+        if not block and replacement.endswith(marker):
+            offset -= len(marker)
+        text.mark_set('insert', f'{start}+{offset}c')
         text.focus_set()
 
     def show_document(self):
@@ -551,6 +569,11 @@ class App(ttk.Frame):
             return
         if fingerprint(self.form_file) != saved_form or fingerprint(self.form_file.with_suffix('.tex')) != saved_tex:
             return
+        # The browser also saves on view changes. Acknowledge the verified
+        # files without discarding native edits or the assistant's session.
+        if values == self.form_baseline:
+            self.form_fingerprint, self.form_tex_fingerprint = saved_form, saved_tex
+            return
         if self.values() != self.form_baseline:
             self.status.set('브라우저 저장과 현재 폼 입력이 충돌했습니다. 현재 입력을 보관하고 폼을 다시 여세요.')
             return
@@ -622,10 +645,12 @@ class App(ttk.Frame):
             else:
                 if index >= len(self.figures) or self.figures[index] is not item:
                     raise ValueError('첨부 목록이 변경됐습니다. 그림을 다시 선택하세요.')
-                if group:
+                if group and changes['position'] != original_position:
+                    occupied = ((f.get('position', 'after_plans'), f.get('pair_group')) for f in self.figures)
+                    new_group = preview_data.pair_group_for_position(group, changes['position'], occupied)
                     for other in self.figures:
                         if other.get('pair_group') == group and other.get('position', 'after_plans') == original_position:
-                            other['position'] = changes['position']
+                            other.update(position=changes['position'], pair_group=new_group)
                 item.update(changes)
                 self.preview.refresh(delay=0)
                 self.status.set('그림 설정을 적용했습니다. 저장하면 보고서에 반영됩니다.')

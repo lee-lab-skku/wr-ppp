@@ -1805,7 +1805,7 @@
     });
 
     function layout(){
-      if(!pages.firstElementChild || !workspace.clientWidth) return;
+      if(!current || !pages.firstElementChild || !workspace.clientWidth) return;
       var width = workspace.clientWidth - 2 * parseFloat(getComputedStyle(workspace).paddingLeft);
       var next = zoom === 'fit' ? width / (210 * PX_PER_MM) : zoom / 100;
       if(next <= 0) return;
@@ -1818,7 +1818,7 @@
       space.style.width = Math.floor(210 * PX_PER_MM * scale) + 'px';
       space.style.height = Math.ceil(pages.offsetHeight * scale) + 'px';
       workspace.scrollTop = position * scale;
-      bridge.postMessage({type:'pages', count:pages.childElementCount, zoom:Math.round(scale * 100)});
+      post({type:'pages', count:pages.childElementCount, zoom:Math.round(scale * 100)});
     }
     function render(follow){
       var x = workspace.scrollLeft, y = workspace.scrollTop;

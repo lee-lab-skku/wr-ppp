@@ -14,6 +14,7 @@ import socket
 import threading
 import time
 from urllib.parse import urlencode, urlsplit
+import uuid
 
 from . import ai_vault
 
@@ -23,6 +24,7 @@ _LIMIT = 4 * 1024 * 1024
 _FORMAT = 'AI 서비스가 올바른 응답을 보내지 않았습니다.'
 _INCOMPLETE = 'AI 답변이 완료되지 않았습니다. 요청 범위를 줄여 다시 시도하세요.'
 _CANCEL = '요청을 중지했습니다.'
+_CHANGED = '저장된 API 키가 변경되었습니다. AI 계정 관리에서 사용할 키를 다시 확인하세요.'
 _TIMEOUT = 'AI 응답 시간이 초과되었습니다. 연결 상태를 확인하고 다시 시도하세요.'
 _CODES = {
     'invalid_grant', 'invalid_client', 'invalid_token', 'invalid_refresh_token', 'token_expired',
@@ -303,10 +305,25 @@ class _Provider:
             return {'x-api-key': key, 'anthropic-version': '2026-10-21'}
         return {'Authorization': 'Bearer ' + key}
 
-    def _saved_headers(self):
+    @staticmethod
+    def _registration(record):
+        # Never infer ownership of an older key-only record or rewrite it on read.
+        ref = record.get('registration_id')
+        if not isinstance(ref, str) or not re.fullmatch(r'[0-9a-f]{32}', ref):
+            raise ApiError('API 키 등록 정보를 확인할 수 없습니다. AI 계정 관리에서 키를 다시 등록하세요.')
+        return ref
+
+    def registration_id(self):
         record = ai_vault.read(self.name)
-        if not record:
+        return self._registration(record) if record is not None else ''
+
+    def _saved_headers(self, account):
+        # Validate the identity and obtain the key from the same vault snapshot.
+        record = ai_vault.read(self.name)
+        if record is None:
             raise ApiError('AI 계정 관리에서 API 키를 먼저 등록하세요.')
+        if self._registration(record) != account:
+            raise ApiError(_CHANGED)
         return self._headers(record.get('key'))
 
     def _catalog(self, headers, stop):
@@ -333,23 +350,24 @@ class _Provider:
         key = key.strip()
         choices = self._catalog(self._headers(key), stop)
         _check(stop)
-        ai_vault.write(self.name, {'key': key})
-        return choices
+        ref = uuid.uuid4().hex
+        ai_vault.write(self.name, {'key': key, 'registration_id': ref})
+        return ref, choices
 
-    def list_models(self, stop, *, on_auth=None):
+    def list_models(self, stop, *, account, on_auth=None):
         _check(stop)
-        choices = self._catalog(self._saved_headers(), stop)
+        choices = self._catalog(self._saved_headers(account), stop)
         if on_auth:
             on_auth('Anthropic API 키' if self.claude else 'OpenAI API 키')
         return choices
 
-    def run(self, prompt, on_delta, stop, *, model='', on_status=None):
+    def run(self, prompt, on_delta, stop, *, account, model='', on_status=None):
         _check(stop)
         if not prompt.strip():
             raise ApiError('보낼 요청을 입력하세요.')
         if on_status:
             on_status('API 키와 모델 확인 중')
-        headers = self._saved_headers()
+        headers = self._saved_headers(account)
         catalog = self._catalog(headers, stop)
         selected = model or catalog[0][0]
         if selected not in dict(catalog):

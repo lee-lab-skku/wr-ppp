@@ -38,6 +38,8 @@ class LivePreview(ttk.Frame):
         self.undo_layouts, self.redo_layouts = [], []
         self.zoom = 100
         self.page_count = 0
+        self.page_revision = None
+        self.captured_form = None
         heading = ttk.Frame(self)
         heading.pack(fill='x', pady=(0, 8))
         title = ttk.Label(heading, text='A4 미리보기', style='Heading.TLabel')
@@ -94,8 +96,22 @@ class LivePreview(ttk.Frame):
         self.pages.configure(text=f'{count}쪽 · 초과' if count > 2 else f'예상 {count}쪽',
                              foreground=over if count > 2 else warn if count == 2 else ok)
 
+    def _clear_pages(self):
+        # A resize or font load can still report the previous sheet while
+        # the new render is pending, or indefinitely in Write mode.
+        self.page_revision = None
+        self.captured_form = None
+        if self.page_count:
+            self.page_count = 0
+            self.pages.configure(text='')
+
+    def page_count_for(self, values):
+        # Tk may still have a pending <<Modified>> event when a request starts.
+        return self.page_count if values == self.captured_form else 0
+
     def reset_document(self):
         self._cancel()
+        self._clear_pages()
         self.document += 1
         self.rendered_figures.clear()
         self.undo_layouts.clear()
@@ -156,7 +172,17 @@ class LivePreview(ttk.Frame):
         if variable:
             variable.set(value)
         else:
-            text.replace('1.0', 'end-1c', value)
+            # WebView sends the whole section on each input. Keep unchanged
+            # text out of Tk's undo stack, including during IME composition.
+            start = 0
+            old_end, new_end = len(current), len(value)
+            while start < old_end and start < new_end and current[start] == value[start]:
+                start += 1
+            while old_end > start and new_end > start and current[old_end - 1] == value[new_end - 1]:
+                old_end -= 1
+                new_end -= 1
+            text.replace(f'1.0+{start}c', f'1.0+{old_end}c', value[start:new_end])
+            self.refresh()  # An AI request can arrive before Tk dispatches <<Modified>>.
         self.app.status.set('A4 수정 내용을 작성란에 반영했습니다. 저장하면 파일에 반영됩니다.')
 
     def _destroy(self, event):
@@ -173,8 +199,7 @@ class LivePreview(ttk.Frame):
         self.host.grid_remove()
         self.notice.configure(text=text)
         self.notice.grid()
-        self.page_count = 0
-        self.pages.configure(text='')
+        self._clear_pages()
 
     def _receive(self, message):
         kind = message.get('type')
@@ -183,6 +208,9 @@ class LivePreview(ttk.Frame):
             self.set_dark(self.dark)
             self.refresh(delay=0)
         elif kind == 'pages':
+            if (self.page_revision is None or message.get('document') != self.document
+                    or message.get('revision') != self.page_revision):
+                return
             self.zoom = message['zoom']
             self.scale.set(f'{self.zoom}%')
             self._show_pages(message['count'])
@@ -200,7 +228,10 @@ class LivePreview(ttk.Frame):
                     self._restore_layout(message.get('redo') is True)
                 elif kind == 'figure':
                     index = message.get('index')
-                    if (type(index) is int and 0 <= index < len(self.app.figures)
+                    # Two attachments may use the same image under different IDs.
+                    revision = message.get('revision')
+                    if (type(revision) is int and self.rendered_figures.get(revision) == self.app.figures
+                            and type(index) is int and 0 <= index < len(self.app.figures)
                             and self.app.figures[index].get('file') == message.get('path')):
                         self.app.guarded(lambda: self.app.figure_dialog(index=index))
             except (ValueError, TypeError) as exc:
@@ -225,6 +256,7 @@ class LivePreview(ttk.Frame):
         # Only the latest snapshot can reach the browser, even after a slow
         # image read or a switch to a different report during conversion.
         self._cancel()
+        self._clear_pages()
         self.follow |= follow
         if self.ready and self.winfo_ismapped():
             self.timer = self.after(delay, self._capture)
@@ -244,7 +276,7 @@ class LivePreview(ttk.Frame):
                 values, date, serial, app.form_file, app.pending_figures.copy())
             section = app.current_section()
         self.revision += 1
-        self.captured_figures = None if app.source else values['figures']
+        self.captured_form = None if app.source else values
         self.future = self.worker.submit(_render, snapshot, section, self.follow, self.document, self.revision)
         self.timer = self.after(20, self._publish)
 
@@ -257,10 +289,11 @@ class LivePreview(ttk.Frame):
             payload = self.future.result()
             self.notice.grid_remove()
             self.host.grid()
-            self.rendered_figures[self.revision] = self.captured_figures
+            self.rendered_figures[self.revision] = self.captured_form['figures'] if self.captured_form else None
             if len(self.rendered_figures) > 4:
                 self.rendered_figures.pop(next(iter(self.rendered_figures)))
             self.host.post(payload)
+            self.page_revision = self.revision
             self.follow = False
         except Exception as exc:
             self._display_error(f'미리보기를 갱신할 수 없습니다.\n{str(exc)[:180]}')

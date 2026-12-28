@@ -132,6 +132,13 @@ def _figures(items):
     return figures
 
 
+def pair_group_for_position(group, position, occupied):
+    """Older forms can reuse a pair name across different sections."""
+    if not isinstance(group, str) or not group or (position, group) in occupied:
+        return 'pair-' + uuid.uuid4().hex
+    return group
+
+
 def layout_figures(figures, layout):
     """Apply a complete permutation of existing figures, keeping file data native."""
     if not isinstance(layout, list) or any(not isinstance(item, dict) for item in figures):
@@ -157,11 +164,10 @@ def layout_figures(figures, layout):
         if len(members) == 2:
             left, right = members
             group = left.get('pair_group')
-            # Older forms may reuse pair names in different sections.
-            if (not isinstance(group, str) or not group or group != right.get('pair_group')
-                    or left.get('position', 'after_plans') != right.get('position', 'after_plans')
-                    or (position, group) in pairs):
-                group = 'pair-' + uuid.uuid4().hex
+            if (group != right.get('pair_group')
+                    or left.get('position', 'after_plans') != right.get('position', 'after_plans')):
+                group = None
+            group = pair_group_for_position(group, position, pairs)
             pairs.add((position, group))
             # Pair height is fixed by the template. Keep both solo heights for a split.
             for order, member in enumerate(members):

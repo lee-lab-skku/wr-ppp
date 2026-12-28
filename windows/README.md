@@ -99,6 +99,9 @@ Opening the pane checks the selected connection and model list without sending r
   The registration and its account label remain for future sign-ins. If revocation fails, disconnect the app in ChatGPT settings.
 - **OpenAI API** and **Claude API** use your own API key, with separate API billing. Enter the key in the masked field and click **키 등록**.
   The app verifies model-list access before saving or replacing the key. **키 삭제** removes the local copy. Revoke a key in the provider's console.
+  Each registration has its own ID. If another window replaces the key, the current window blocks the request.
+  Open **AI 계정 관리** to confirm the change before sending again.
+  If you saved a key with an earlier development build that omitted this ID, use **키 변경** to register it once more.
 
 The app protects direct login records and API keys with Windows user-scoped DPAPI under `%LOCALAPPDATA%\WeeklyReport\credentials`.
 Source and packaged builds share this Windows user's credential store. Report files, chat history and app settings contain no authentication tokens or keys.
@@ -128,7 +131,9 @@ Proposals can rearrange or pair figures and revise captions and existing table c
 In source mode **LaTeX 검토** sends the current source as text for advice only.
 Use **＋ 참고 보고서** to include an earlier report. This reads text from a selected `.wr.json`, PDF, Markdown, text or LaTeX file. Remove it to stop including it in later requests.
 
-Check **이전 대화 포함** to include up to four previous question and answer pairs for the same provider and scope. Conversations are kept in memory by default.
+Check **이전 대화 포함** to include up to four previous question and answer pairs for the same provider and scope.
+For OpenAI API and Claude API, only exchanges from the same key registration are eligible, including after restarting with saved history.
+Conversations are kept in memory by default.
 Use **•••** to customize writing guidelines and optionally save the latest 40 exchanges for each report in plain text under `.runtime/ai-chat` in the application state directory.
 This history is separate from the report. **현재 대화 지우기** removes the current report's local conversation. Provider retention policies apply separately.
 

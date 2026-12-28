@@ -8,7 +8,6 @@ import queue
 import re
 import threading
 import time
-import uuid
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -24,13 +23,14 @@ PROMPTS = (
 )
 
 
-def _models(name, stop, messages):
+def _models(name, stop, messages, account):
     try:
         provider = PROVIDERS[name]
         if not provider.detect():
             raise RuntimeError(ai_accounts.missing(name))
         auth = []
-        items = provider.list_models(stop, on_auth=auth.append)
+        options = {'account': account} if name in ai_accounts.KEYS else {}
+        items = provider.list_models(stop, on_auth=auth.append, **options)
         messages.put((items, auth[0] if auth else 'CLI 설치 확인', ''))
     except RuntimeError as error:
         messages.put(([], '', str(error)))
@@ -41,7 +41,7 @@ def _models(name, stop, messages):
 def _worker(provider, model, prompt, stop, messages, account):
     """Keep subprocess I/O away from Tcl and detach cancelled request queues."""
     try:
-        options = {'account': account} if provider is ai_chatgpt else {}
+        options = {'account': account} if account is not None else {}
         answer = provider.run(prompt, lambda text: messages.put(('part', text)), stop, model=model, **options,
                               on_status=lambda stage: messages.put(('status', stage)))
         messages.put(('done', answer))
@@ -77,8 +77,7 @@ class AiPanel(ttk.Frame):
                        if isinstance(saved, dict) and isinstance(saved.get(key), str)}
         self.catalogs = {}
         self.auth = {}
-        self.identities = {name: uuid.uuid4().hex for name in ai_accounts.KEYS}
-        self.identities['ChatGPT'] = ''
+        self.identities = {'ChatGPT': ''}
         self.discovery = self.discovery_timer = None
         self.connection = tk.StringVar()
         self.scope = tk.StringVar(value=doc.SECTION)
@@ -181,17 +180,21 @@ class AiPanel(ttk.Frame):
     def _load_models(self, refresh=False):
         name = self.provider.get()
         self._cancel_discovery()
-        if name == 'ChatGPT':
-            try:
+        try:
+            if name == 'ChatGPT':
                 account = ai_chatgpt.current()
                 if self.identities[name] != (account.ref if account else ''):
                     self.reset_identity(name)
                 if not account or account.state != 'ready':
                     self._models_ready(name, [], '', ai_accounts.missing(name))
                     return
-            except RuntimeError as exc:
-                self._models_ready(name, [], '', str(exc))
-                return
+            elif name in ai_accounts.KEYS and name not in self.identities:
+                # Bind once on first use. Reopening the pane must not silently
+                # adopt a replacement key from another running instance.
+                self.reset_identity(name, PROVIDERS[name].registration_id())
+        except RuntimeError as exc:
+            self._models_ready(name, [], '', str(exc))
+            return
         self._plan_info()
         if not refresh and name in self.catalogs:
             self._models_ready(name, self.catalogs[name], self.auth[name], '')
@@ -203,7 +206,7 @@ class AiPanel(ttk.Frame):
         self.connection.set('연결 상태와 모델 목록을 확인하고 있습니다.')
         self.info.configure(style='Small.TButton')
         messages = queue.SimpleQueue()
-        threading.Thread(target=_models, args=(name, self.discovery, messages),
+        threading.Thread(target=_models, args=(name, self.discovery, messages, self.identities.get(name)),
                          name='report-models').start()
 
         def poll():
@@ -263,14 +266,14 @@ class AiPanel(ttk.Frame):
             if not account or account.state != 'ready':
                 dialog.login(account.ref if account else None)
 
-    def reset_identity(self, name):
+    def reset_identity(self, name, registration=''):
         self.catalogs.pop(name, None)
         self.auth.pop(name, None)
         if name == 'ChatGPT':
             account = ai_chatgpt.current()
             self.identities[name] = account.ref if account else ''
         elif name in ai_accounts.KEYS:
-            self.identities[name] = uuid.uuid4().hex
+            self.identities[name] = registration
         self._scope_changed()
 
     def accounts(self):
@@ -459,9 +462,13 @@ class AiPanel(ttk.Frame):
         return self.scope.get()
 
     def _recent(self):
+        name = self.provider.get()
+        identity = self.identities.get(name)
+        if name not in ai_accounts.CLI and not identity:
+            return []
         return [(item['question'], item['answer']) for item in self.history
-                if item['provider'] == self.provider.get() and item['scope'] == self._scope_label()
-                and item.get('identity') == self.identities.get(self.provider.get())][-4:]
+                if item['provider'] == name and item['scope'] == self._scope_label()
+                and item.get('identity') == identity][-4:]
 
     def _update_context(self):
         available = bool(self._recent())
@@ -560,8 +567,10 @@ class AiPanel(ttk.Frame):
         question = self.composer.get('1.0', 'end-1c').strip()
         rules = doc.GUIDELINES if self.app.config.get('ai_guidelines', True) else ''
         rules = (rules + '\n' + self.app.config.get('ai_rules', '')).strip()
-        if shot.scope == doc.WHOLE and self.app.preview.page_count:
-            rules += f'\n현재 A4 미리보기 예상 분량은 {self.app.preview.page_count}쪽입니다. 실제 PDF 분량은 다를 수 있습니다.'
+        if shot.scope == doc.WHOLE:
+            pages = self.app.preview.page_count_for({**shot.fields, 'figures': shot.figures, 'tables': shot.tables})
+            if pages:
+                rules += f'\n현재 A4 미리보기 예상 분량은 {pages}쪽입니다. 실제 PDF 분량은 다를 수 있습니다.'
         history = self._recent() if self.include_history.get() else []
         prompt = ai_writing.build_prompt(question, shot.fields, history, reference=self.reference, rules=rules,
                                          figures=shot.figures, tables=shot.tables)
@@ -645,8 +654,8 @@ class AiPanel(ttk.Frame):
             if not provider.detect():
                 raise ValueError(ai_accounts.missing(self.provider.get()))
             self.request_identity = self.identities.get(self.provider.get())
-            if provider is ai_chatgpt and not self.request_identity:
-                raise ValueError('ChatGPT 계정을 다시 확인하세요.')
+            if self.provider.get() not in ai_accounts.CLI and not self.request_identity:
+                raise ValueError(ai_accounts.missing(self.provider.get()))
             model = self.models.get(self.provider.get(), '')
             items = self.catalogs.get(self.provider.get())
             if model and items and model not in dict(items):
