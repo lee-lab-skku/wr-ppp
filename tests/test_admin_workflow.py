@@ -153,23 +153,39 @@ else:
 
     def test_skipped_week_spans_the_row_without_review(self):
         self.plan.write_text(self.clean_plan +
-            "history\t2026-08-W4\tmember-a\tskipped\tskipped_weeks=2026-08-24\n")
+            "entry\t20\tmember-b\tB\toptional\toptional-missing\t-\tnone\n"
+            "history\t2026-08-W4\tmember-a\tskipped\tskipped_weeks=2026-08-24\n"
+            "history\t2026-08-W4\tmember-b\tskipped\tskipped_weeks=2026-08-24\n")
         pdf, manifest = map(Path, self.build().stdout.splitlines())
         cover = pdf.read_text()
-        self.assertIn(r"2026-08-W4 & \multicolumn{1}{c}{SKIPPED}", cover)
+        # One cell covers both member columns, so the row holds nothing else.
+        self.assertIn("2026-08-W4 & \\multicolumn{2}{c}{SKIPPED} \\\\\n", cover)
         self.assertEqual(read_manifest(manifest).bundle.state, "complete")
         self.assertNotIn("\nissue\t", manifest.read_text())
         self.assertIn("history\t2026-08-W4\tmember-a\tskipped\tskipped_weeks=2026-08-24", manifest.read_text())
 
     def test_partial_skip_is_rejected(self):
         other = "entry\t20\tmember-b\tB\toptional\toptional-missing\t-\tnone\n"
-        for cell in ("unknown", "included"):
+        # A member without a cell in the skipped week is as contradictory as one in another state.
+        for cell in ("history\t2026-08-W4\tmember-b\tunknown\tverified\n",
+                     "history\t2026-08-W4\tmember-b\tincluded\tverified\n", ""):
             with self.subTest(cell=cell):
                 self.plan.write_text(self.clean_plan + other +
-                    "history\t2026-08-W4\tmember-a\tskipped\tskipped\n"
-                    f"history\t2026-08-W4\tmember-b\t{cell}\tverified\n")
-                self.assertIn("skipped", self.build(status=2).stderr)
+                    "history\t2026-08-W4\tmember-a\tskipped\tskipped\n" + cell)
+                self.assertIn("must mark every member as skipped", self.build(status=2).stderr)
                 self.assertFalse(self.output.exists())
+
+    def test_skipped_week_does_not_hide_unknown_history(self):
+        self.plan.write_text(self.clean_plan +
+            "history\t2026-08-W4\tmember-a\tskipped\tskipped_weeks=2026-08-24\n"
+            "history\t2026-08-W3\tmember-a\tunknown\tno-verified-bundle\n")
+        self.build(status=2)
+        result = self.build("--draft", "--output-dir", str(self.review))
+        pdf, manifest = map(Path, result.stdout.splitlines())
+        cover = pdf.read_text()
+        self.assertIn(r"2026-08-W4 & \multicolumn{1}{c}{SKIPPED}", cover)
+        self.assertIn("2026-08-W3 & ?", cover)
+        self.assertIn("history-unavailable", manifest.read_text())
 
     def test_nonmembers_cannot_have_current_entries_or_history_columns(self):
         for extra in ("entry\t20\tformer\tFormer\toptional\tinactive\t-\toutside-roster\n",
