@@ -251,6 +251,8 @@ schema = 1
 timezone = "Asia/Seoul"
 
 # storage_root = "/absolute/path/to/report-storage"
+# Optional: a date or week label for each whole reporting week that was not run.
+# skipped_weeks = ["2026-12-07", "2026-12-W3"]
 
 # [[members]]
 # id = "stable-id"
@@ -258,8 +260,8 @@ timezone = "Asia/Seoul"
 # order = 10
 # required = true
 # search_roots = ["path/relative/to/storage-root"]
-# Optional dates include their entire reporting weeks. Omit open ends.
-# active_from = "2026-09-07"
+# Optional dates or week labels include entire reporting weeks. Omit open ends.
+# active_from = "2026-09-W2"
 # active_until = "2026-12-20"
 EOF
     )

@@ -18,7 +18,7 @@ Native Windows installations support individual reports only.
 1. Run `scripts/admin-paths` and require success before using its output.
    Read the resolved `manager-manifest` path and use the `history` records for prior-run lookup.
    The helper prefers configured administrator data files and falls back to repository-local files when absent.
-1. Read [Administrator Manifest](references/manager-manifest.md) for setup, authorized roots, and membership dates before resolving the target roster.
+1. Read [Administrator Manifest](references/manager-manifest.md) for setup, authorized roots, membership bounds, and skipped weeks before resolving the target roster.
    If the manifest is incomplete, help configure it only when the user asks, and stay within authorized paths.
    Final promotion requires an administrator output directory, but temporary drafts do not.
 1. Run `scripts/admin-preflight` as a standalone command before discovery to check Docker and the configured image.

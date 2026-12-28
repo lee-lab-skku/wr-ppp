@@ -120,7 +120,7 @@ Global issues such as `first-run` are separate.
 
 Check that the entry IDs match the roster before building.
 With Python 3.11 or newer, repeat the roster command with `--check-plan /tmp/admin-wr-plan.tsv` and require success.
-It checks the entry IDs and whether supplied history cells mark only weeks before membership as `inactive`.
+It checks the entry IDs and whether supplied history cells mark only weeks before membership as `inactive` and exactly the skipped weeks as `skipped`.
 If the roster changes during review, repeat discovery and review the revised plan.
 
 ### Publish a Clean Bundle

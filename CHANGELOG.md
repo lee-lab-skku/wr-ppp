@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [skill] list skipped weeks in the manager manifest so weeks without a rollup show as `SKIPPED` on later covers instead of unknown history that requires review.
+- [skill] accept week labels such as `2026-12-W2` as well as dates for membership bounds and skipped weeks.
+
 ## [2.0.0-rc] &mdash; 2026-12-18
 
 ### Added
