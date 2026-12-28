@@ -39,7 +39,7 @@ Apply these constraints when preparing a plan.
   A skip applies to every eligible member, so a skipped week's history cells are all `skipped` or the week is absent.
   It is configuration, not evidence: it must not replace a verified bundle for that week, and it adds no review issue.
 - **Discovery** starts after resolving eligibility so a departed member's archived folder can be offline.
-  The optional `scripts/admin-roster` command resolves eligibility and checks plan membership without touching member storage.
+  The optional `scripts/admin-roster` command resolves eligibility, refuses a skipped target week, and checks plan membership and skipped weeks without touching member storage.
   The skill checks the remaining fields and restricts discovery to eligible members' declared roots without following directory symlinks or escaping storage.
   Allow any report filename, internal label, or template and preserve the original PDFs.
 - **Preflight** must distinguish host, Docker access, image dependency, and runtime failures while preserving the underlying error.

@@ -37,7 +37,7 @@ search_roots = ["member-b/current-period"]
 active_from = "2026-09-W2"
 ```
 
-Every top-level field is required:
+These top-level fields are required:
 
 | Field | Value or constraint |
 | --- | --- |
