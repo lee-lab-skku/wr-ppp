@@ -42,7 +42,7 @@ Changes: [b0a9895](https://github.com/lee-lab-skku/wr-ppp/commit/b0a9895) and [8
   The A4 sheet can edit the original Markdown and report fields, move and resize figures, pair or separate them, and undo or redo layout changes.
   Both panes use the same native form and save path. Existing LaTeX sources have a read-only preview.
   The external browser editor remains available. The Windows build collects the WebView2 bindings and their runtime notices.
-- Applied [VIA UI](https://github.com/tom20250714/VIA-UI/tree/f08d7896206fdd6a205577a4d55bed9b64dbbfcf) colors, spacing and controls to the Tk application and shared visual editor.
+- Applied VIA UI colors, spacing and controls to the Tk application and shared visual editor.
   The navigation switches the top bar between report actions and settings. PyInstaller includes the local Tk icons.
 
 ### Fixed

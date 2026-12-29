@@ -53,7 +53,6 @@ An existing `WR_CONFIG` environment variable is preserved.
 Use the left navigation to switch between **보고서 작성** (Write) and **설정** (Settings).
 The top bar switches between **작성** (Write), **분할** (Split, the default) and **미리보기** (Preview). It also provides **저장** (Save) and **PDF 생성** (Generate PDF).
 On the Settings screen, **설정 저장** saves the configuration.
-The Windows app and visual editor use the [VIA UI preset](https://github.com/tom20250714/VIA-UI/tree/f08d7896206fdd6a205577a4d55bed9b64dbbfcf).
 
 ### Integrated A4 preview
 
