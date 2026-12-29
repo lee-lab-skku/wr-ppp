@@ -11,11 +11,52 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ### Changed
 
+- Added **AI 계정 관리** with direct ChatGPT browser sign-in, account switching, plan permissions and optional OpenAI and Anthropic API keys.
+  Direct credentials use Windows DPAPI. The writing panel retains Codex and Claude Code CLI connections and keeps existing provider preferences.
+- Added a persistent light/dark setting for the native app and embedded preview. The paper retains its print colors.
+- The AI panel shows CLI authentication methods, per-provider model choices, live progress and elapsed time.
+  Model discovery sends no report text. Unavailable saved choices require reselection.
+- Added an optional AI writing pane for Codex and Claude Code. Ctrl+K targets selected writing or A4 body text.
+  Requests use a selected scope, optional reference text and writing rules. Users can compare, accept, reject or undo changes to text, figure layout and tables.
+  Local conversation storage is opt-in and separate from report files.
+- Added a resizable WebView2 preview beside the native writer, using the shared editor's A4 rendering and unsaved form or supported LaTeX input.
+  The A4 sheet can edit the original Markdown and report fields, move and resize figures, pair or separate them, and undo or redo layout changes.
+  Both panes use the same native form and save path. Existing LaTeX sources have a read-only preview.
+  The external browser editor remains available. The Windows build collects the WebView2 bindings and their runtime notices.
+- Applied [VIA UI](https://github.com/tom20250714/VIA-UI/tree/f08d7896206fdd6a205577a4d55bed9b64dbbfcf) colors, spacing and controls to the Tk application and shared visual editor.
+  The navigation switches the top bar between report actions and settings. PyInstaller includes the local Tk icons.
 - Bind the TeX notice, the release-note fragment, and `GHOSTSCRIPT_PACKAGE` to Ghostscript 10.08.1 in `tlgs.windows` revision 81495, which fresh TinyTeX preparation installs since TeX Live published it on 2026-12-10.
   The referenced original source and Windows patch were added to TeX Live in revisions 81495 and 81496.
 
+### Fixed
+
+- Bound OpenAI and Claude API requests and conversation context to the ID stored with each key.
+  Replacing a key in another window blocks requests under the previous registration. Older development keys without an ID require registration again.
+- Preserved AI drafts, attachments, pending work and undo history when the browser saves unchanged report data.
+- Excluded Tk's final newline from formatting and applied Markdown markers to individual lines.
+  Moving a figure pair into a section that already uses its group name now keeps the two pairs distinct.
+- Restricted A4 page estimates to the current document, render revision and report contents.
+  A4 typing now updates only the changed text range, and figure clicks check the rendered attachment identities before opening settings.
+
 ### Validation
 
+- Tested the local changes to [PR #7](https://github.com/lee-lab-skku/wr-ppp/pull/7) on Windows with Python 3.14.6.
+  All 171 native Python tests outside the PowerShell suite and eight shared editor tests passed.
+  Account tests used synthetic keys, Windows DPAPI and offline provider responses.
+  Chrome, WebView2, geometry, inline rendering, save ordering and source preservation checks passed.
+  XeLaTeX produced a one-page PDF with multiline math and two figure pairs in the same section, including all four captions.
+  Two Windows PowerShell 5.1 checks also failed on the unchanged `b0a9895` baseline.
+  The package check could not resolve `Get-FileHash`, and the TeX test fixture wrote a Korean path using the system encoding before reading it as UTF-8.
+  No live API requests, packaging or installer builds were part of this review pass.
+- Exercised native account selection, Windows credential storage, browser callbacks, token rotation, sign-out, API streaming and editing approval using synthetic credentials and offline responses.
+  Checked the public OpenAI discovery document and signing-key endpoint. Testing did not grant account access or incur direct API charges.
+- Added offline checks for model discovery and selection, authentication labels, cancellation, theme switching and review state.
+  The browser and WebView2 tests cover dark mode, white paper and switching themes during an A4 edit.
+- Tested Korean text revisions using synthetic input with Codex 0.163.0 and Claude Code 2.1.235.
+  Offline checks cover streaming, cancellation, isolated prompts, local history and stale updates. The Tk/WebView2 smoke test exercises A4 selection, approval and undo with a simulated provider.
+- On Windows with Python 3.14.6, checked the UI based on `474bd59` at 1440×920, 1200×800 and 900×700.
+  Ran the Tk and WebView2 smoke tests, native and editor unit tests, A4 geometry check, Chrome editor, embedded preview and source preservation checks.
+  Verified the title and figure order in a one-page XeLaTeX report after WebView2 pointer edits. Ran the source and packaged self-tests and opened the packaged GUI with the preview. No installer was built.
 - [Test and release run 50138098727](https://github.com/lee-lab-skku/wr-ppp/actions/runs/50138098727) on `c63eb89` missed the TinyTeX cache and stopped at TeX preparation, because the fresh installation carried revision 81495 instead of the reviewed 80216.
 - Reviewed the new package on Linux: the `tlgs.windows` container from the current package database matched its recorded SHA512, and its `README.TEXLIVE` identifies Ghostscript 10.08.1.
   The upstream source archive matched Artifex's published SHA512 and the TeX Live copy byte for byte, and the Windows patch applied to it at zero fuzz across 42 files.
