@@ -9,6 +9,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ## Unreleased
 
+## 2026-12-29 &mdash; AI writing assistant and integrated A4 preview
+
+Changes: [b0a9895](https://github.com/lee-lab-skku/wr-ppp/commit/b0a9895) and [892f0d2](https://github.com/lee-lab-skku/wr-ppp/commit/892f0d2), merged in [#7](https://github.com/lee-lab-skku/wr-ppp/pull/7).
+
 ### Changed
 
 - Added **AI 계정 관리** with direct ChatGPT browser sign-in, account switching, plan permissions and optional OpenAI and Anthropic API keys.
@@ -25,8 +29,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
   The external browser editor remains available. The Windows build collects the WebView2 bindings and their runtime notices.
 - Applied [VIA UI](https://github.com/tom20250714/VIA-UI/tree/f08d7896206fdd6a205577a4d55bed9b64dbbfcf) colors, spacing and controls to the Tk application and shared visual editor.
   The navigation switches the top bar between report actions and settings. PyInstaller includes the local Tk icons.
-- Bind the TeX notice, the release-note fragment, and `GHOSTSCRIPT_PACKAGE` to Ghostscript 10.08.1 in `tlgs.windows` revision 81495, which fresh TinyTeX preparation installs since TeX Live published it on 2026-12-10.
-  The referenced original source and Windows patch were added to TeX Live in revisions 81495 and 81496.
 
 ### Fixed
 
@@ -57,6 +59,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 - On Windows with Python 3.14.6, checked the UI based on `474bd59` at 1440×920, 1200×800 and 900×700.
   Ran the Tk and WebView2 smoke tests, native and editor unit tests, A4 geometry check, Chrome editor, embedded preview and source preservation checks.
   Verified the title and figure order in a one-page XeLaTeX report after WebView2 pointer edits. Ran the source and packaged self-tests and opened the packaged GUI with the preview. No installer was built.
+- [Test and release run 52444412964](https://github.com/lee-lab-skku/wr-ppp/actions/runs/52444412964) on `892f0d2` passed the Linux, macOS and Windows jobs, including packaging and installer checks.
+
+## 2026-12-18 &mdash; Ghostscript 10.08.1 source notice
+
+Changes: [1f6ca84](https://github.com/lee-lab-skku/wr-ppp/commit/1f6ca84).
+
+### Changed
+
+- Bind the TeX notice, the release-note fragment, and `GHOSTSCRIPT_PACKAGE` to Ghostscript 10.08.1 in `tlgs.windows` revision 81495, which fresh TinyTeX preparation installs since TeX Live published it on 2026-12-10.
+  The referenced original source and Windows patch were added to TeX Live in revisions 81495 and 81496.
+
+### Validation
+
 - [Test and release run 50138098727](https://github.com/lee-lab-skku/wr-ppp/actions/runs/50138098727) on `c63eb89` missed the TinyTeX cache and stopped at TeX preparation, because the fresh installation carried revision 81495 instead of the reviewed 80216.
 - Reviewed the new package on Linux: the `tlgs.windows` container from the current package database matched its recorded SHA512, and its `README.TEXLIVE` identifies Ghostscript 10.08.1.
   The upstream source archive matched Artifex's published SHA512 and the TeX Live copy byte for byte, and the Windows patch applied to it at zero fuzz across 42 files.
