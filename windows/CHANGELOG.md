@@ -9,6 +9,21 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ## Unreleased
 
+### Fixed
+
+- Made the AI pane's prompt box claim the Windows keyboard focus when a quick prompt, **다시 요청**, opening the pane or a click in the box selects it.
+  While the WebView2 preview held the focus in the Split or Preview view, Tk still recorded the box as focused and ignored the plain request, so no caret appeared until another window was activated.
+
+### Validation
+
+- Observed the fault on Windows in the installer from [Test and release run 52452912865](https://github.com/lee-lab-skku/wr-ppp/actions/runs/52452912865).
+  After a quick prompt the box showed no caret, even on a click, in the Split and Preview views but not in Write, and switching to another window and back restored it.
+- Added an offline panel test that requires the forced focus request on all four paths.
+  All nine panel tests passed on Windows with Python 3.13.7 and Tk 8.6.12, from a source checkout of the change.
+  On Linux with Python 3.15.2 and Tk 9.0.4 the new test failed against the previous code and passed with the change, through a local runner that bypassed the Windows-only skip and the icon tinting.
+- In a source run of the change on Windows, the caret appeared at once after a quick prompt.
+  That hand check reported the quick prompt only.
+
 ## 2026-12-29 &mdash; AI writing assistant and integrated A4 preview
 
 Changes: [b0a9895](https://github.com/lee-lab-skku/wr-ppp/commit/b0a9895) and [892f0d2](https://github.com/lee-lab-skku/wr-ppp/commit/892f0d2), merged in [#7](https://github.com/lee-lab-skku/wr-ppp/pull/7).

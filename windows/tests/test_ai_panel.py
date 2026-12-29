@@ -276,6 +276,30 @@ class PanelTests(unittest.TestCase):
             self.panel.clear()
         self.assertFalse(self.doc.load_history(self.app.form_file))
 
+    def test_prompt_box_claims_keyboard_focus(self):
+        # The WebView2 preview can keep the Windows focus while Tk still records the
+        # prompt box as focused, and Tk then ignores a plain focus request.
+        ui = self.panel
+        with patch.object(ui.composer, 'focus_force') as claim:
+            self.codex.return_value = self.reply
+            ui.send()
+            self.until(lambda: ui.pending)
+            claim.reset_mock()
+            ui.retry()
+            claim.assert_called()
+            claim.reset_mock()
+            ui.suggest('요약을 다듬어 주세요.')
+            claim.assert_called()
+            self.assertEqual(ui.composer.get('1.0', 'end-1c'), '요약을 다듬어 주세요.')
+            claim.reset_mock()
+            ui.composer.event_generate('<Button-1>', x=4, y=4)
+            self.root.update()
+            claim.assert_called()
+            claim.reset_mock()
+            self.app.toggle_ai(True)
+            self.root.update()
+            claim.assert_called()
+
 
 if __name__ == '__main__':
     unittest.main()

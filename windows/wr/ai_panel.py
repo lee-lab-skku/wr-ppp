@@ -350,7 +350,8 @@ class AiPanel(ttk.Frame):
         self.composer.pack(fill='x')
         self.placeholder = ttk.Label(self.composer, text='요청을 입력하세요   ·   Ctrl+Enter 전송', style='Hint.TLabel')
         self.placeholder.place(x=6, y=6)
-        self.placeholder.bind('<Button-1>', lambda event: self.composer.focus_set())
+        self.placeholder.bind('<Button-1>', self._focus_composer)
+        self.composer.bind('<Button-1>', self._focus_composer, add='+')
         self.composer.bind('<<Modified>>', self._input_changed)
         self.composer.bind('<Control-Return>', self.send)
         self.composer.bind('<Escape>', lambda event: self.app.toggle_ai(False))
@@ -360,6 +361,12 @@ class AiPanel(ttk.Frame):
         self.hint.pack(side='left', fill='x', expand=True)
         self.send_button = ttk.Button(row, text='전송  ↑', style='Primary.TButton', command=self.send)
         self.send_button.pack(side='right')
+
+    def _focus_composer(self, event=None):
+        # The WebView2 preview is not a Tk window. While it holds the Windows keyboard
+        # focus, Tk can still record this box as focused and then ignores a plain
+        # focus request, even one from a click in the box.
+        self.composer.focus_force()
 
     def _input_changed(self, event):
         if self.composer.edit_modified():
@@ -492,7 +499,7 @@ class AiPanel(ttk.Frame):
             elif key == 'LaTeX' or self.scope.get() == doc.SELECTION:
                 self.scope.set(doc.QUESTION if key == 'LaTeX' else doc.SECTION)
                 self._scope_changed()
-        self.composer.after_idle(self.composer.focus_set)
+        self.composer.after_idle(self._focus_composer)
 
     def section_changed(self):
         if not self.cancel and not self.pending:
@@ -516,7 +523,7 @@ class AiPanel(ttk.Frame):
             self.scope.set(doc.SECTION)
         self._scope_changed()
         self._content(template)
-        self.composer.focus_set()
+        self._focus_composer()
 
     def _line(self, text, tag=''):
         self.log.configure(state='normal')
@@ -842,7 +849,7 @@ class AiPanel(ttk.Frame):
     def retry(self):
         self._resolve('요청을 수정한 후 다시 전송하세요.')
         self._content(self.question)
-        self.composer.focus_set()
+        self._focus_composer()
 
     def revert(self):
         if not self.undo or self.pending:
