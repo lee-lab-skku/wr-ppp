@@ -9,6 +9,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ## Unreleased
 
+## 2026-12-29 &mdash; AI prompt box keyboard focus
+
+Changes: [56022be](https://github.com/lee-lab-skku/wr-ppp/commit/56022be).
+
 ### Fixed
 
 - Made the AI pane's prompt box claim the Windows keyboard focus when a quick prompt, **다시 요청**, opening the pane or a click in the box selects it.

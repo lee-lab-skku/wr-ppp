@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] &mdash; 2026-12-29
+
 ### Added
 
 - [skill] list skipped weeks in the manager manifest so weeks without a rollup show as `SKIPPED` on later covers instead of unknown history that requires review.
@@ -16,11 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [build] add an integrated A4 preview beside the native Windows writer, which follows the form as it is typed.
   Text, report fields, and figure placement can be edited on the sheet.
   The preview needs the Microsoft Edge WebView2 Runtime and shows existing LaTeX sources read-only; writing, saving, and PDF generation work without the runtime.
-  Existing source checkouts install the new bindings once, as the [Windows guide](windows/README.md#run-from-source) describes.
+  Existing source checkouts install the new bindings once, as the [Windows guide](https://github.com/lee-lab-skku/wr-ppp/blob/v2.0.0/windows/README.md#run-from-source) describes.
 - [build] add an optional AI writing pane to the native Windows application.
   It connects through ChatGPT sign-in, an OpenAI or Claude API key, or an installed Codex or Claude Code CLI.
   A request sends the selected scope of the report to the chosen provider, and a suggestion changes the report only after the author applies it.
-  The [Windows guide](windows/README.md#ai-writing-assistant) covers accounts, billing, and locally stored data.
+  The [Windows guide](https://github.com/lee-lab-skku/wr-ppp/blob/v2.0.0/windows/README.md#ai-writing-assistant) covers accounts, billing, and locally stored data.
 - [build] add a light or dark screen theme to the native Windows application, while report pages and PDFs keep their print colors.
 
 ### Changed
@@ -310,7 +312,8 @@ Parent tag: [v1.4.0](https://github.com/lee-lab-skku/wr-ppp/releases/tag/v1.4.0)
 - [docs] a Keep a Changelog release history with component-prefixed entries.
 - [docs] a GitHub badge that reports the latest SemVer tag as the latest repository version.
 
-[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0-rc...HEAD
+[Unreleased]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0-rc...v2.0.0
 [2.0.0-rc]: https://github.com/lee-lab-skku/wr-ppp/compare/v2.0.0-beta...v2.0.0-rc
 [2.0.0-beta]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.1...v2.0.0-beta
 [1.6.1]: https://github.com/lee-lab-skku/wr-ppp/compare/v1.6.0...v1.6.1
