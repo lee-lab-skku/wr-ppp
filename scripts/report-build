@@ -161,6 +161,7 @@ SERIAL_RECORD="$PDF_OUTPUT_DIR/$REPORT_SERIAL_RECORD_NAME"
 if [[ $HERE -eq 1 && $SERIAL_SET -eq 1 ]]; then
     # Nothing will be read from or written to the record.
     REPORT_SERIAL_BASIS="given by --serial"
+    REPORT_SERIAL_NOTE=""
 else
     resolve_report_serial "$SERIAL_RECORD" "$REPORT_WEEK_LABEL" "$RECORD_NAME" \
         "$REPORT_SERIAL_NUMBER"
@@ -227,6 +228,8 @@ then
         echo "Build again with --serial $REPORT_SERIAL_NUMBER once the file can be written." >&2
         exit 1
     fi
+    # The compiler output has buried anything printed before it.
+    [[ -z $REPORT_SERIAL_NOTE ]] || echo "$REPORT_SERIAL_NOTE" >&2
     [[ $PUBLISH_STATUS -eq 0 ]] || exit "$PUBLISH_STATUS"
 else
     # A missing, stopped or inaccessible Docker fails the same pipeline;

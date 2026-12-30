@@ -279,8 +279,15 @@ class App(ttk.Frame):
                 self.fields[key] = self.entry(field, label, width=1)
                 col += span
         self.date = self.fields.pop('date')
-        self.date.set(dt.date.today().isoformat())
         self.serial = self.fields.pop('serial')
+        self.reset_metadata()
+
+    def reset_metadata(self):
+        # The date selects the week whose number is used, so neither value may
+        # carry over from the report that was open before.
+        self.default_date = dt.date.today().isoformat()
+        self.date.set(self.default_date)
+        self.serial.set('')
 
     def toggle_info(self):
         if self.details.winfo_manager():
@@ -419,7 +426,7 @@ class App(ttk.Frame):
         if not messagebox.askyesno('새 보고서', '현재 편집 내용을 닫고 새 보고서를 작성할까요? 저장하지 않은 내용은 사라집니다.'):
             return
         self.preview.reset_document()
-        self.serial.set('')
+        self.reset_metadata()
         self.source = self.form_file = None
         self.form_values = {}
         self.form_fingerprint = self.form_tex_fingerprint = None
@@ -448,7 +455,7 @@ class App(ttk.Frame):
             return
         values = json.loads(Path(name).read_text(encoding='utf-8'))
         self.preview.reset_document()
-        self.serial.set('')
+        self.reset_metadata()
         self.form_file, self.source = Path(name), None
         self.form_values = deepcopy(values)
         self.form_fingerprint = fingerprint(self.form_file)
@@ -475,7 +482,7 @@ class App(ttk.Frame):
                     '선택한 .tex 파일이 비어 있습니다(0바이트). 다른 원본이나 백업 파일을 선택하세요.'
                 )
             self.preview.reset_document()
-            self.serial.set('')
+            self.reset_metadata()
             self.source, self.form_file = source, None
             self.texts['LaTeX'].delete('1.0', 'end')
             self.texts['LaTeX'].insert('1.0', contents)
@@ -489,7 +496,7 @@ class App(ttk.Frame):
         if name:
             core.atomic_write(name, (core.ROOT / 'template.tex').read_bytes())
             self.preview.reset_document()
-            self.serial.set('')
+            self.reset_metadata()
             self.source, self.form_file = Path(name), None
             self.texts['LaTeX'].delete('1.0', 'end')
             self.texts['LaTeX'].insert('1.0', self.source.read_text(encoding='utf-8'))
@@ -727,10 +734,14 @@ class App(ttk.Frame):
         source = self.save_report()
         if not source:
             return
+        if self.date.get() == self.default_date:
+            # Follow today in a window left open, unless the author chose another date.
+            self.default_date = dt.date.today().isoformat()
+            self.date.set(self.default_date)
         date, serial, here = self.date.get(), self.serial.get() or None, self.here.get()
         core.metadata(date)
         def done(result):
-            self.status.set(f'PDF 저장 완료 · #{result["serial"]} · {result["pages"]}페이지 · {result["pdf"]}')
+            self.status.set(f'PDF 저장 완료 · #{result["serial"]} · {result["week-label"]} · {result["pages"]}페이지 · {result["pdf"]}')
             if not here and not result['record_error'] and self.serial.get() == (serial or ''):
                 # The number is recorded now; left in the field, it would also apply to the next report.
                 self.serial.set('')

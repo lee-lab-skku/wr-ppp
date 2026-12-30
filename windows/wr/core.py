@@ -531,30 +531,33 @@ def read_serials(path):
 def resolve_serial(path, week, name):
     """Choose the number of a week's report, or stop when the record gives no basis.
 
-    The second value names an earlier week recorded for the same report name,
-    since a rebuild without that week's date would become a new report.
+    The second value points out a build that may belong to another week.
     """
     records = read_serials(path)
     if week in records:
-        return records[week][0], ''
+        serial, other = records[week]
+        return serial, ('' if other in ('', _record_name(name)) else
+                        f'{week}은(는) {other}의 #{serial}로 기록되어 있어 {name}에도 같은 번호를 썼습니다. '
+                        '다른 주의 보고서라면 날짜를 그 주로 지정하세요.')
     same = max((key for key, (_, other) in records.items() if other == _record_name(name)), default='')
     hint = (f'{name}은(는) {same}의 #{records[same][0]}로 기록되어 있습니다. '
             '그 주의 보고서를 다시 만들려면 날짜를 그 주로 지정하세요.') if same else ''
     enter = "'일련번호' 칸(명령줄은 --serial)에"
+    folder = Path(path).parent
     if not records:
-        raise ValueError(f'아직 기록된 일련번호가 없습니다: {path}\n'
-                         f'{enter} 이 보고서의 번호를 한 번 입력하세요. 첫 보고서라면 1입니다.')
+        raise ValueError(f'아직 기록된 일련번호가 없습니다. 본인의 PDF 출력 폴더가 맞는지 확인하세요: {folder}\n'
+                         f'{enter} 이 보고서의 번호를 입력하세요. 첫 보고서라면 1, 아니면 마지막 보고서의 다음 번호입니다.')
     last = max(records)
     serial = records[last][0]
     if week < last:
         problem = (f'{week}의 일련번호 기록이 없고, 마지막 기록인 {last}(#{serial})보다 앞선 주입니다.\n'
-                   f'{enter} 이 보고서의 번호를 입력하세요.')
+                   f'{enter} 이 보고서의 번호를 입력하세요. {last} 줄이 잘못된 기록이면 지우세요: {path}')
     elif week[:4] != last[:4]:
         problem = (f'마지막 기록은 {last}의 #{serial}인데 이 보고서는 {week}입니다.\n'
-                   f'PDF 출력 폴더가 {week[:4]}년에 맞는지 확인하세요: {Path(path).parent}\n'
-                   f'그다음 {enter} 번호를 한 번 입력하세요. 새로 시작하면 1, 이어 가면 {serial + 1}입니다.')
+                   f'PDF 출력 폴더가 {week[:4]}년에 맞는지 확인하세요: {folder}\n'
+                   f'그다음 {enter} 번호를 입력하세요. 새로 시작하면 1, 이어 가면 {serial + 1}입니다.')
     else:
-        return serial + 1, hint
+        return serial + 1, hint and (f'{hint}\n방금 만든 것이 그 보고서라면 기록에서 {week} 줄도 지우세요: {path}')
     raise ValueError(problem + ('\n' + hint if hint else ''))
 
 
@@ -571,7 +574,13 @@ def record_serial(path, week, name, serial):
             lines.pop()
         lines = [line for line in lines if line.removeprefix('\ufeff').split('\t')[0] != week]
     lines.append(f'{week}\t{serial}\t{_record_name(name)}')
-    atomic_write(path, ('\n'.join(lines) + '\n').encode('utf-8', 'surrogateescape'))
+    staged = stage_write(path, ('\n'.join(lines) + '\n').encode('utf-8', 'surrogateescape'))
+    try:
+        os.replace(staged, path)
+    except PermissionError as error:
+        raise ValueError(f'기록 파일을 바꿀 수 없습니다. 열어 둔 프로그램이 있으면 닫으세요: {path}') from error
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 _TEX_DEPENDENCY = re.compile(
@@ -705,7 +714,10 @@ def build_report(source, config, date=None, serial=None, here=False):
     if serial is None:
         serial, hint = resolve_serial(record, week, source.parent.name)
     elif not here:
-        read_serials(record)  # Reject an unreadable record before building.
+        # An unreadable record is also rejected here, before building.
+        previous = read_serials(record).get(week)
+        if previous and previous[0] != int(serial):
+            hint = f'{week}에 {previous[1]}의 #{previous[0]}로 기록되어 있던 번호를 #{serial}(으)로 바꿨습니다.'
     definitions = (rf'\def\ReportSerialNumber{{{serial}}}'
                    rf'\def\ReportDate{{{meta["report-date"]}}}'
                    rf'\def\ReportWeekLabel{{{meta["week-label"]}}}')
@@ -722,17 +734,18 @@ def build_report(source, config, date=None, serial=None, here=False):
         inspect_pdf(validation)
         atomic_write(dest, result)
         refresh_pdf(dest)
-    if not here:
-        local = source.parent / name
-        if local.resolve() != dest.resolve() and local.exists():
-            local.unlink()
     record_error = ''
     if not here:
+        # Record first: a local copy that cannot be removed must not lose the published number.
         try:
             record_serial(record, week, source.parent.name, serial)
         except (OSError, ValueError) as error:
             record_error = (f'PDF는 저장했지만 일련번호 #{serial}을(를) 기록하지 못했습니다. '
                             f'기록 파일을 확인한 뒤 같은 번호를 입력해 다시 만드세요.\n{error}')
+            hint = ''
+        local = source.parent / name
+        if local.resolve() != dest.resolve() and local.exists():
+            local.unlink()
     return {'pdf': str(dest.resolve()), 'serial': serial, 'serial_hint': hint, 'record_error': record_error,
             **meta, **inspect_pdf(dest)}
 

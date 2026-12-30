@@ -306,6 +306,41 @@ class NativeTests(unittest.TestCase):
         self.assertTrue(Path(result['pdf']).is_file())
         self.assertIn('#5을(를) 기록하지 못했습니다', result['record_error'])
 
+    def test_number_is_recorded_even_if_the_local_copy_cannot_be_removed(self):
+        tex = self.storage / 'main.tex'
+        tex.write_text('test')
+        local = self.storage / (self.storage.name + '.pdf')
+        local.write_bytes(b'open in a viewer')
+        unlink = Path.unlink
+        def held(path, *args, **kwargs):
+            if path == local:
+                raise PermissionError(13, 'in use')
+            return unlink(path, *args, **kwargs)
+        with patch.object(core, 'compile_tex', self.compile), patch.object(Path, 'unlink', held), \
+                self.assertRaises(PermissionError):
+            core.build_report(tex, self.config, serial=5, date='2026-12-31')
+        self.assertEqual(core.read_serials(Path(self.config['pdf_output']) / core.SERIAL_RECORD)['2026-12-W5'][0], 5)
+
+    def test_replaced_and_shared_numbers_are_pointed_out(self):
+        tex = self.storage / 'main.tex'
+        tex.write_text('test')
+        record = Path(self.config['pdf_output']) / core.SERIAL_RECORD
+        record.parent.mkdir()
+        record.write_text('2026-12-W5\t15\tWR15\n', encoding='utf-8')
+        with patch.object(core, 'compile_tex', self.compile):
+            shared = core.build_report(tex, self.config, date='2026-12-31')
+            replaced = core.build_report(tex, self.config, date='2026-12-31', serial='1')
+        self.assertIn('WR15의 #15로 기록되어', shared['serial_hint'])
+        self.assertIn('#15로 기록되어 있던 번호를 #1', replaced['serial_hint'])
+
+    def test_locked_record_does_not_suggest_another_output_folder(self):
+        record = self.root / core.SERIAL_RECORD
+        with patch.object(os, 'replace', side_effect=PermissionError(5, 'Access denied')), \
+                self.assertRaisesRegex(ValueError, '열어 둔 프로그램') as caught:
+            core.record_serial(record, '2026-12-W5', 'WR15', 15)
+        self.assertNotIn('PDF', str(caught.exception).replace(str(record), ''))
+        self.assertEqual([path for path in self.root.iterdir() if path.is_file()], [])
+
     def test_unreadable_record_stops_before_compilation(self):
         tex = self.storage / 'main.tex'
         tex.write_text('test')

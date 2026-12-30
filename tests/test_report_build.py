@@ -73,7 +73,9 @@ class ReportSerialTests(unittest.TestCase):
     def test_empty_record_asks_once_then_numbers_by_week(self):
         # PDFs beside the record are not evidence: a translation is not another report.
         (self.output / "previous.pdf").write_bytes(b"fixture")
-        self.assertIn("--serial 1", self.refuse("--date", "2027-01-08"))
+        message = self.refuse("--date", "2027-01-08")
+        self.assertIn(f"your output directory: {self.output}\n", message)
+        self.assertIn("--serial 1 for a first report, or the number after your last", message)
         self.build(1, "--date", "2027-01-08", "--serial", "1")
         self.assertIn("basis  : recorded for 2027-01-W1\n", self.build(1, "--date", "2027-01-05"))
         self.assertIn("basis  : follows #1 for 2027-01-W1\n", self.build(2, "--date", "2027-01-15"))
@@ -96,7 +98,9 @@ class ReportSerialTests(unittest.TestCase):
     def test_unrecorded_earlier_week_is_not_guessed(self):
         self.record.write_text("2027-01-W1\t1\tA\n2027-01-W4\t2\tB\n")
         self.assertIn("precedes the last recorded week, 2027-01-W4 (#2)", self.refuse("--date", "2027-01-15"))
-        self.assertIn("precedes", self.refuse("--date", "2026-12-31"))
+        # A mistaken later line would otherwise make every build ask for a number.
+        self.assertIn(f"remove the line for 2027-01-W4 if it is a mistake: {self.record}\n",
+                      self.refuse("--date", "2026-12-31"))
 
     def test_explicit_number_corrects_only_its_own_line(self):
         self.record.write_text("\ufeff# kept comment\r\n2026-12-W1\t13\tWR13\r\n2026-12-W4\t41\tWR14\r\n\r\n# end")
@@ -107,8 +111,24 @@ class ReportSerialTests(unittest.TestCase):
 
     def test_same_name_in_an_earlier_week_is_pointed_out(self):
         self.record.write_text("2026-12-W3\t13\tcurrent report\n2026-12-W4\t14\tother\n")
-        self.assertIn("recorded as #13 for 2026-12-W3; use --date", self.build(15, "--date", "2026-12-31"))
+        output = self.build(15, "--date", "2026-12-31")
+        # After the compiler output, where the author still sees it.
+        self.assertIn("recorded as #13 for 2026-12-W3; use --date", output[output.index("written:"):])
+        self.assertIn(f"remove the line for 2026-12-W5 from {self.record}\n", output)
         self.assertNotIn("note:", self.build(13, "--date", "2026-12-17"))
+
+    def test_another_report_in_a_recorded_week_is_pointed_out(self):
+        self.record.write_text("2026-12-W5\t14\tWR14\n")
+        self.assertIn("2026-12-W5 is recorded for WR14, so current report shares its number",
+                      self.build(14, "--date", "2026-12-31"))
+
+    def test_timestamp_failure_still_records_the_published_number(self):
+        touch = self.bin / "touch"
+        touch.write_text("#!/bin/sh\nexit 1\n")
+        touch.chmod(0o755)
+        result = self.run_build("--serial", "5", "--date", "2026-12-31")
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertEqual(self.rows(), ["2026-12-W5\t5\tcurrent report"])
 
     def test_here_reads_the_record_without_changing_it(self):
         self.refuse("--here", "--date", "2026-12-31")
@@ -219,10 +239,10 @@ class SharedRecordTests(unittest.TestCase):
         if text is not None:
             self.record.write_bytes(text.encode())
 
-    def bash(self, function, *args):
+    def bash(self, function, *args, note=False):
         result = subprocess.run(
             ["bash", "-c", 'set -euo pipefail; REPORT_SERIAL_NUMBER=""; source "$1"; "$2" "${@:3}"; '
-             'echo "$REPORT_SERIAL_NUMBER"', "_", str(REPO / "scripts/report-serials.sh"), function,
+             + ('echo "$REPORT_SERIAL_NOTE"' if note else 'echo "$REPORT_SERIAL_NUMBER"'), "_", str(REPO / "scripts/report-serials.sh"), function,
              str(self.record), *args], capture_output=True, text=True)
         return result.stdout.strip() if result.returncode == 0 else None
 
@@ -240,6 +260,8 @@ class SharedRecordTests(unittest.TestCase):
                     native = self.native(core.resolve_serial, week, "보고서 원본")
                     self.assertEqual(self.bash("resolve_report_serial", week, "보고서 원본"),
                                      native and str(native[0]))
+                    if native:
+                        self.assertEqual(bool(native[1]), bool(self.bash('resolve_report_serial', week, '보고서 원본', note=True)))
 
     def test_both_write_the_same_record(self):
         for text in self.RECORDS:

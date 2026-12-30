@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   To migrate, pass `--serial` once with the number of the next report, or enter it in the Windows application.
   The first report of each year asks for a number in the same way.
 
+### Fixed
+
+- [build] reset the report date to today when another report is opened in the native Windows application, and follow today in a window left open unless another date was entered.
+
 ## [2.0.0] &mdash; 2026-12-29
 
 ### Added
