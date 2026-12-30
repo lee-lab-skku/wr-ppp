@@ -11,7 +11,7 @@ Choose a guide for the report task; its overview introduces any detailed child r
 | Topic | Canonical guide |
 | --- | --- |
 | Bash/Docker installation, skill links, administrator setup, configuration, and automatic updates | [Setup and Updates](setup.md) |
-| Source creation, build options, output semantics, automatic values, and LaTeX helper examples | [Report Sources and Builds](report-workflow.md) |
+| Source creation, build options, output semantics, automatic values, report numbers, and LaTeX helper examples | [Report Sources and Builds](report-workflow.md) |
 | Shared writing requirements, references, page limit, and exceptions | [Report Policy](report-policy.md) |
 | Browser editing, source preservation, conflicts, and export validation | [Visual Editing](visual-editing.md) |
 | Native Windows installation and operation | [Windows guide](../windows/README.md) |

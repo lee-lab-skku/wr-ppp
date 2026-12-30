@@ -25,7 +25,7 @@ class ReportSafetyTests(unittest.TestCase):
 
     def run_build(self, *args):
         return subprocess.run(
-            [str(self.repo / 'scripts/report-build'), *args], cwd=self.source,
+            [str(self.repo / 'scripts/report-build'), '--serial', '1', *args], cwd=self.source,
             env=dict(os.environ, PATH=f'{self.bin}:{os.environ["PATH"]}'),
             capture_output=True, text=True, timeout=10)
 

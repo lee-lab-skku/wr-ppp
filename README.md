@@ -29,9 +29,10 @@ mkdir -p ~/report-source/W1
 cp template.tex ~/report-source/W1/main.tex
 cd ~/report-source/W1
 # Replace the illustrative content in main.tex with your research.
-report-build
+report-build --serial 1
 ```
 
+`--serial 1` gives the first report its number; later builds number themselves, and [each new year](docs/report-workflow/report-numbers.md#start-a-new-year) asks for a number once.
 This writes `~/report-output/W1.pdf`; routine report writing changes only the copied source and supporting figures.
 The shared style supplies formatting, scientific notation, reusable table and figure helpers, reporting week, serial number, and page count.
 Use `report-build --here` for a PDF beside the source, or `report-build --date 2026-08-31 --serial 17 draft.tex` for explicit metadata and a different source.

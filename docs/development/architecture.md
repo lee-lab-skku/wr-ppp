@@ -25,6 +25,7 @@ These sources provide the report workflow and its shared implementation:
 | `scripts/report-edit` | local browser editing entry point for the Docker workflow |
 | `report_editor/` | common HTML, editor transport, and LaTeX conversion tools |
 | `scripts/report-metadata.sh` | source-compatible report date and reporting-week CLI |
+| `scripts/report-serials.sh` | report numbers recorded per reporting week in the output directory |
 | `scripts/setup.sh` | saves the build configuration and links `report-build` |
 | `scripts/test.sh` | verifies the setup through the canonical build command |
 | `skills/wr-wr` | service-neutral report-writing skill |

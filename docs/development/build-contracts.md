@@ -1,6 +1,6 @@
 # Shell and Build Contracts
 
-This reference defines portability, setup transactions, compilation isolation, PDF publication, and automatic-update safeguards.
+This reference defines portability, setup transactions, compilation isolation, PDF publication, report numbers, and automatic-update safeguards.
 Preserve these contracts when changing the Bash/Docker workflow or shared artifact publication.
 
 ## Shell Portability
@@ -48,6 +48,23 @@ Validate report readability and a positive page count with container-provided `p
 Use the shared PDF publisher for user-facing PDFs: stage and verify bytes in the destination directory, atomically replace without a deletion gap, and update mtime for file watchers.
 A timestamp-update error occurs after replacement and must be reported as such; bundle publication must still complete its matching execution record.
 Do not use in-place truncation or pre-build deletion to refresh a viewer.
+
+## Report Numbers
+
+The number of a report comes from a per-week record in the configured output directory, as [Report Numbers](../report-workflow/report-numbers.md) describes for users.
+Builds previously counted the PDFs in that directory.
+That numbered a translation as another report, renumbered rebuilt reports, and silently restarted at 1 in an empty or mistaken directory.
+Preserve these properties when changing how numbers are chosen or recorded:
+
+- **No silent start**: Stop before compilation when the record gives no basis for a number, including at the first report of a year.
+  That stop also catches an output directory left at the previous year, and it lets authors start over or continue without a setting.
+- **Week as the key**: The report name is only a label for people, because authors may reuse a source directory or build two languages of one report.
+- **Record follows the PDF**: Record a number only after the PDF is published, including when only its timestamp update failed.
+  Report a failed record as an error after the PDF, without removing the PDF.
+- **One format**: `scripts/report-serials.sh` and `windows/wr/core.py` must choose the same number from a record and write the same bytes.
+  `tests/test_report_build.py` compares them.
+  Preserve comments, line endings, and other lines, since people may edit the file.
+- **Unreadable content**: Reject a line that cannot be read, rather than skipping it, because skipping could reuse a number.
 
 ## Automatic Updates
 

@@ -50,6 +50,43 @@ class EditorGuiTests(unittest.TestCase):
         self.assertEqual(values['title'], 'Browser')
         self.assertEqual(values['extra'], {'retain': True})
 
+    def test_entered_number_is_cleared_only_once_recorded(self):
+        built = {'pages': 1, 'pdf': 'report.pdf', 'serial': '1', 'week-label': '2026-12-W5', 'serial_hint': '', 'record_error': ''}
+        for here, error, remaining in ((False, '', ''), (True, '', '1'), (False, 'denied', '1')):
+            with self.subTest(here=here, error=error), \
+                    patch.object(self.app, 'task', lambda work, done: done(dict(built, record_error=error))), \
+                    patch('wr.gui.messagebox.showwarning') as warning, patch('os.startfile', create=True):
+                self.app.here.set(here)
+                self.app.serial.set('1')
+                self.app.build_report()
+                self.assertEqual(self.app.serial.get(), remaining)
+                self.assertEqual(warning.called, bool(error))
+
+    def test_date_and_number_do_not_carry_over_to_another_report(self):
+        today = self.app.date.get()
+        other = self.directory / 'other.tex'
+        other.write_text('contents', encoding='utf-8')
+        opened = (('new_report', 'wr.gui.messagebox.askyesno', True),
+                  ('open_form', 'wr.gui.filedialog.askopenfilename', str(self.app.form_file)),
+                  ('open_tex', 'wr.gui.filedialog.askopenfilename', str(other)),
+                  ('copy_template', 'wr.gui.filedialog.asksaveasfilename', str(self.directory / 'copy.tex')))
+        for action, dialog, answer in opened:
+            with self.subTest(action=action), patch(dialog, return_value=answer):
+                self.app.date.set('2026-11-26')
+                self.app.serial.set('13')
+                getattr(self.app, action)()
+                self.assertEqual((self.app.date.get(), self.app.serial.get()), (today, ''))
+
+    def test_window_left_open_follows_today_unless_a_date_was_chosen(self):
+        dates = []
+        with patch.object(self.app, 'task'), patch('wr.gui.core.metadata', dates.append):
+            self.app.default_date = '2026-12-24'
+            for entered in ('2026-12-24', '2026-11-26'):
+                self.app.date.set(entered)
+                self.app.build_report()
+        self.assertEqual(dates, [self.app.default_date, '2026-11-26'])
+        self.assertNotEqual(self.app.default_date, '2026-12-24')
+
     def test_browser_view_saves_preserve_assistant_until_report_changes(self):
         ai = self.app.ai
         ai._content('아직 전송하지 않은 질문')

@@ -9,6 +9,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#documenting-internal-changes) for entry co
 
 ## Unreleased
 
+### Changed
+
+- Read and write the report numbers recorded per reporting week in the PDF output folder instead of counting its PDFs, using the same file and rules as `scripts/report-serials.sh`.
+- Clear the serial number field once its value is recorded.
+- Reset the date to today and clear the serial number when another report is opened, since the date now selects the recorded number.
+  A window left open also follows today unless the author chose another date.
+
 ## 2026-12-29 &mdash; AI prompt box keyboard focus
 
 Changes: [56022be](https://github.com/lee-lab-skku/wr-ppp/commit/56022be).

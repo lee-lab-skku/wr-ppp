@@ -33,6 +33,7 @@ fi
 AUTO_UPDATE_CHANNEL=off
 source "$CONFIG_FILE"
 source "$STYLE_DIR/scripts/report-metadata.sh"
+source "$STYLE_DIR/scripts/report-serials.sh"
 
 usage() {
     echo "Usage: $0 [--here] [--serial number] [--date YYYY-MM-DD] [tex-source]" >&2
@@ -42,6 +43,7 @@ usage() {
 OUTPUT_DIR="$PDF_OUTPUT_DIR"
 MAIN="main.tex"
 MAIN_SET=0
+HERE=0
 REPORT_SERIAL_NUMBER=""
 REPORT_DATE=""
 SERIAL_SET=0
@@ -51,6 +53,7 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --here)
             OUTPUT_DIR="$PWD"
+            HERE=1
             ;;
         --serial)
             if [[ $SERIAL_SET -eq 1 ]]; then
@@ -143,7 +146,6 @@ fi
 
 REPORT_NAME="$(basename "$SRC_DIR")"
 DEST="$OUTPUT_DIR/$REPORT_NAME.pdf"
-CONFIGURED_DEST="$PDF_OUTPUT_DIR/$REPORT_NAME.pdf"
 TMP_PDF="$(mktemp)"
 cleanup() {
     rm -f -- "$TMP_PDF"
@@ -153,18 +155,16 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 mkdir -p -- "$PDF_OUTPUT_DIR" "$OUTPUT_DIR"
-if [[ $SERIAL_SET -eq 0 ]]; then
-    PDF_COUNT=0
-    for pdf_path in "$PDF_OUTPUT_DIR"/*.[pP][dD][fF]; do
-        [[ -f "$pdf_path" && ! -L "$pdf_path" ]] || continue
-        pdf_name=${pdf_path##*/}
-        case "$pdf_name" in
-            .*|_.*|'~$'*|*.[tT][mM][pP].[pP][dD][fF]|*.[tT][eE][mM][pP].[pP][dD][fF]|*.[bB][aA][kK].[pP][dD][fF]) continue ;;
-        esac
-        [[ "$pdf_path" != "$CONFIGURED_DEST" ]] || continue
-        PDF_COUNT=$((PDF_COUNT + 1))
-    done
-    REPORT_SERIAL_NUMBER="$((PDF_COUNT + 1))"
+# The record separates its fields by tabs and lines.
+RECORD_NAME="$(printf '%s' "$REPORT_NAME" | LC_ALL=C tr '\t\r\n' '   ')"
+SERIAL_RECORD="$PDF_OUTPUT_DIR/$REPORT_SERIAL_RECORD_NAME"
+if [[ $HERE -eq 1 && $SERIAL_SET -eq 1 ]]; then
+    # Nothing will be read from or written to the record.
+    REPORT_SERIAL_BASIS="given by --serial"
+    REPORT_SERIAL_NOTE=""
+else
+    resolve_report_serial "$SERIAL_RECORD" "$REPORT_WEEK_LABEL" "$RECORD_NAME" \
+        "$REPORT_SERIAL_NUMBER"
 fi
 echo "source : $SRC_DIR" >&2
 echo "version: $REPOSITORY_VERSION" >&2
@@ -172,6 +172,7 @@ echo "main   : $MAIN" >&2
 echo "style  : $STYLE_DIR" >&2
 echo "image  : $DOCKER_IMAGE" >&2
 echo "serial : #$REPORT_SERIAL_NUMBER" >&2
+echo "basis  : $REPORT_SERIAL_BASIS" >&2
 echo "week   : $REPORT_WEEK_LABEL" >&2
 echo "output : $DEST" >&2
 
@@ -212,15 +213,24 @@ if tar -C "$SRC_DIR" -cf - . |
 then
     PUBLISH_STATUS=0
     "$STYLE_DIR/scripts/publish-pdf" "$TMP_PDF" "$DEST" || PUBLISH_STATUS=$?
-    if [[ $PUBLISH_STATUS -eq 3 ]]; then
-        exit 3
-    elif [[ $PUBLISH_STATUS -ne 0 ]]; then
+    if [[ $PUBLISH_STATUS -ne 0 && $PUBLISH_STATUS -ne 3 ]]; then
         echo "LaTeX build succeeded, but the PDF could not be written to $DEST." >&2
         echo "Any existing PDF at that path is unchanged." >&2
         exit "$PUBLISH_STATUS"
     fi
 
-    echo "written: $DEST" >&2
+    # Status 3 means that the PDF was replaced but its timestamp was not updated.
+    [[ $PUBLISH_STATUS -eq 3 ]] || echo "written: $DEST" >&2
+    if [[ $HERE -eq 0 ]] && ! record_report_serial "$SERIAL_RECORD" \
+        "$REPORT_WEEK_LABEL" "$RECORD_NAME" "$REPORT_SERIAL_NUMBER"
+    then
+        echo "The PDF was written, but its number was not recorded in $SERIAL_RECORD" >&2
+        echo "Build again with --serial $REPORT_SERIAL_NUMBER once the file can be written." >&2
+        exit 1
+    fi
+    # The compiler output has buried anything printed before it.
+    [[ -z $REPORT_SERIAL_NOTE ]] || echo "$REPORT_SERIAL_NOTE" >&2
+    [[ $PUBLISH_STATUS -eq 0 ]] || exit "$PUBLISH_STATUS"
 else
     # A missing, stopped or inaccessible Docker fails the same pipeline;
     # name it instead of blaming LaTeX (classification as in admin-preflight).
