@@ -61,7 +61,12 @@ def main(argv=None):
         elif args.command == 'report-metadata':
             print(core.tsv([['schema', 'report-metadata/v1'], *core.metadata(args.date).items()]), end='')
         elif args.command == 'report-build':
-            print(core.build_report(args.source, config, args.date, args.serial, args.here)['pdf'])
+            result = core.build_report(args.source, config, args.date, args.serial, args.here)
+            print(result['pdf'])
+            for message in filter(None, (result['serial_hint'], result['record_error'])):
+                print(message, file=sys.stderr)
+            if result['record_error']:
+                return 1
         elif args.command == 'test':
             import tempfile
             import shutil

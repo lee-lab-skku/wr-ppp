@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- [build] take the automatic report number from a per-week record in the output directory instead of counting the PDFs there.
+  Rebuilding a week's report or adding a translation keeps its number.
+  To migrate, pass `--serial` once with the number of the next report, or enter it in the Windows application.
+  The first report of each year asks for a number in the same way.
+
 ## [2.0.0] &mdash; 2026-12-29
 
 ### Added

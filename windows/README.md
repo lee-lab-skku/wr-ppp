@@ -201,6 +201,10 @@ The form allows figure-position selection and places tables after the PPP sectio
 Use source-editing mode for more flexible placement.
 
 The application supports report dates, serial numbers, and saving the PDF in the current directory.
+Leave **일련번호** (serial number) empty to use the number recorded for the week or the next one.
+The first report in a PDF output folder or in a new year asks for its number once: enter it in that field and generate the PDF again.
+The number is then recorded in the output folder's `.wr-serials.tsv` and the field is cleared.
+[Report Numbers](../docs/report-workflow/report-numbers.md) describes the record, which the Bash builds share, and how to correct it.
 Reports longer than two pages produce a warning; content and pages are not truncated.
 Form-generated Windows sources include `kotex`; existing sources do not receive packages automatically.
 

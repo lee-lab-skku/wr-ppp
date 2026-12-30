@@ -192,6 +192,11 @@ sys.exit(int(os.environ.get('UPDATE_TEST_BUILD_STATUS', '0')))
     def test_no_argument_build_updates_and_uses_configured_output(self):
         target = self.publish("v1.1.0")
         self.setup("--auto-update")
+        # Without arguments the number comes from the record of the current week.
+        week = subprocess.run([str(self.repo / "scripts/report-metadata.sh")], text=True, capture_output=True,
+                              check=True).stdout.split("week-label\t")[1].split("\n")[0]
+        self.output.mkdir(exist_ok=True)
+        (self.output / ".wr-serials.tsv").write_text(f"{week}\t4\tweekly source\n")
         result = self.run_command(["bash", str(self.repo / "scripts/report-build")], cwd=self.source)
         self.assertEqual(self.git(self.repo, "rev-parse", "HEAD"), target)
         self.assertIn("updated v1.0.0 -> v1.1.0", result.stderr)

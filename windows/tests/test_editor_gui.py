@@ -50,6 +50,18 @@ class EditorGuiTests(unittest.TestCase):
         self.assertEqual(values['title'], 'Browser')
         self.assertEqual(values['extra'], {'retain': True})
 
+    def test_entered_number_is_cleared_only_once_recorded(self):
+        built = {'pages': 1, 'pdf': 'report.pdf', 'serial': '1', 'serial_hint': '', 'record_error': ''}
+        for here, error, remaining in ((False, '', ''), (True, '', '1'), (False, 'denied', '1')):
+            with self.subTest(here=here, error=error), \
+                    patch.object(self.app, 'task', lambda work, done: done(dict(built, record_error=error))), \
+                    patch('wr.gui.messagebox.showwarning') as warning, patch('os.startfile', create=True):
+                self.app.here.set(here)
+                self.app.serial.set('1')
+                self.app.build_report()
+                self.assertEqual(self.app.serial.get(), remaining)
+                self.assertEqual(warning.called, bool(error))
+
     def test_browser_view_saves_preserve_assistant_until_report_changes(self):
         ai = self.app.ai
         ai._content('아직 전송하지 않은 질문')

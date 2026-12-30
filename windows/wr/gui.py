@@ -419,6 +419,7 @@ class App(ttk.Frame):
         if not messagebox.askyesno('새 보고서', '현재 편집 내용을 닫고 새 보고서를 작성할까요? 저장하지 않은 내용은 사라집니다.'):
             return
         self.preview.reset_document()
+        self.serial.set('')
         self.source = self.form_file = None
         self.form_values = {}
         self.form_fingerprint = self.form_tex_fingerprint = None
@@ -447,6 +448,7 @@ class App(ttk.Frame):
             return
         values = json.loads(Path(name).read_text(encoding='utf-8'))
         self.preview.reset_document()
+        self.serial.set('')
         self.form_file, self.source = Path(name), None
         self.form_values = deepcopy(values)
         self.form_fingerprint = fingerprint(self.form_file)
@@ -473,6 +475,7 @@ class App(ttk.Frame):
                     '선택한 .tex 파일이 비어 있습니다(0바이트). 다른 원본이나 백업 파일을 선택하세요.'
                 )
             self.preview.reset_document()
+            self.serial.set('')
             self.source, self.form_file = source, None
             self.texts['LaTeX'].delete('1.0', 'end')
             self.texts['LaTeX'].insert('1.0', contents)
@@ -486,6 +489,7 @@ class App(ttk.Frame):
         if name:
             core.atomic_write(name, (core.ROOT / 'template.tex').read_bytes())
             self.preview.reset_document()
+            self.serial.set('')
             self.source, self.form_file = Path(name), None
             self.texts['LaTeX'].delete('1.0', 'end')
             self.texts['LaTeX'].insert('1.0', self.source.read_text(encoding='utf-8'))
@@ -726,7 +730,12 @@ class App(ttk.Frame):
         date, serial, here = self.date.get(), self.serial.get() or None, self.here.get()
         core.metadata(date)
         def done(result):
-            self.status.set(f'PDF 저장 완료 · {result["pages"]}페이지 · {result["pdf"]}')
+            self.status.set(f'PDF 저장 완료 · #{result["serial"]} · {result["pages"]}페이지 · {result["pdf"]}')
+            if not here and not result['record_error'] and self.serial.get() == (serial or ''):
+                # The number is recorded now; left in the field, it would also apply to the next report.
+                self.serial.set('')
+            for message in filter(None, (result['serial_hint'], result['record_error'])):
+                messagebox.showwarning('일련번호 확인', message)
             if result['pages'] > 2:
                 messagebox.showwarning('분량 검토', f'{result["pages"]}페이지입니다. 2페이지 제한과 불가피한 예외 사유를 검토하세요.')
             os.startfile(result['pdf'])

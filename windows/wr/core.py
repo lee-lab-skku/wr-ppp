@@ -495,11 +495,83 @@ def inspect_pdf(path):
             'text': text, 'creation-date': str((reader.metadata or {}).get('/CreationDate', '-'))}
 
 
-def report_pdf_name(name):
-    """Apply the shared serial-number policy to a directory entry's literal name."""
-    lower = name.lower()
-    return (lower.endswith('.pdf') and not name.startswith(('.', '_.', '~$'))
-            and not lower.endswith(('.tmp.pdf', '.temp.pdf', '.bak.pdf')))
+# scripts/report-serials.sh reads and writes the same record.
+SERIAL_RECORD = '.wr-serials.tsv'
+
+
+def _record_name(name):
+    return re.sub(r'[\t\r\n]', ' ', name)
+
+
+def read_serials(path):
+    """Return {week: (number, report name)}; anything unreadable stops the build."""
+    path = Path(path)
+    if not os.path.lexists(path):
+        return {}
+    # Replacing a link would leave its target behind without notice.
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f'일련번호 기록이 일반 파일이 아닙니다: {path}')
+    records = {}
+    text = path.read_bytes().decode('utf-8-sig', 'surrogateescape')
+    for number, line in enumerate(text.split('\n'), 1):
+        line = line.removesuffix('\r')
+        if not line or line.startswith('#'):
+            continue
+        week, serial, name = (line.split('\t', 2) + ['', ''])[:3]
+        if (not re.fullmatch(r'[0-9]{4}-(?:0[1-9]|1[0-2])-W[1-5]', week)
+                or not re.fullmatch(r'[1-9][0-9]*', serial)):
+            raise ValueError(f'일련번호 기록의 {number}번째 줄을 읽을 수 없습니다: {path}\n'
+                             '2026-12-W4 같은 주차, 양의 정수, 보고서 이름을 탭으로 구분해 적으세요.')
+        if week in records:
+            raise ValueError(f'일련번호 기록에 {week}이(가) 두 번 있습니다({number}번째 줄): {path}')
+        records[week] = int(serial), name
+    return records
+
+
+def resolve_serial(path, week, name):
+    """Choose the number of a week's report, or stop when the record gives no basis.
+
+    The second value names an earlier week recorded for the same report name,
+    since a rebuild without that week's date would become a new report.
+    """
+    records = read_serials(path)
+    if week in records:
+        return records[week][0], ''
+    same = max((key for key, (_, other) in records.items() if other == _record_name(name)), default='')
+    hint = (f'{name}은(는) {same}의 #{records[same][0]}로 기록되어 있습니다. '
+            '그 주의 보고서를 다시 만들려면 날짜를 그 주로 지정하세요.') if same else ''
+    enter = "'일련번호' 칸(명령줄은 --serial)에"
+    if not records:
+        raise ValueError(f'아직 기록된 일련번호가 없습니다: {path}\n'
+                         f'{enter} 이 보고서의 번호를 한 번 입력하세요. 첫 보고서라면 1입니다.')
+    last = max(records)
+    serial = records[last][0]
+    if week < last:
+        problem = (f'{week}의 일련번호 기록이 없고, 마지막 기록인 {last}(#{serial})보다 앞선 주입니다.\n'
+                   f'{enter} 이 보고서의 번호를 입력하세요.')
+    elif week[:4] != last[:4]:
+        problem = (f'마지막 기록은 {last}의 #{serial}인데 이 보고서는 {week}입니다.\n'
+                   f'PDF 출력 폴더가 {week[:4]}년에 맞는지 확인하세요: {Path(path).parent}\n'
+                   f'그다음 {enter} 번호를 한 번 입력하세요. 새로 시작하면 1, 이어 가면 {serial + 1}입니다.')
+    else:
+        return serial + 1, hint
+    raise ValueError(problem + ('\n' + hint if hint else ''))
+
+
+def record_serial(path, week, name, serial):
+    """Record a published report's number, keeping every other line as written."""
+    path = Path(path)
+    recorded = read_serials(path).get(week)
+    if recorded and recorded[0] == int(serial):
+        return
+    lines = ['# week\treport number\treport name']
+    if path.exists():
+        lines = path.read_bytes().decode('utf-8', 'surrogateescape').split('\n')
+        if not lines[-1]:
+            lines.pop()
+        lines = [line for line in lines if line.removeprefix('\ufeff').split('\t')[0] != week]
+    lines.append(f'{week}\t{serial}\t{_record_name(name)}')
+    atomic_write(path, ('\n'.join(lines) + '\n').encode('utf-8', 'surrogateescape'))
 
 
 _TEX_DEPENDENCY = re.compile(
@@ -628,10 +700,12 @@ def build_report(source, config, date=None, serial=None, here=False):
     dest = (source.parent if here else configured) / name
     if serial is not None and (not re.fullmatch(r'[1-9][0-9]*', str(serial))):
         raise ValueError('일련번호는 양의 정수여야 합니다.')
-    if serial is None:
-        serial = 1 + sum(p.name.casefold() != name.casefold() for p in configured.glob('*')
-                         if p.is_file() and not p.is_symlink() and report_pdf_name(p.name))
     meta = metadata(date)
+    record, week, hint = configured / SERIAL_RECORD, meta['week-label'], ''
+    if serial is None:
+        serial, hint = resolve_serial(record, week, source.parent.name)
+    elif not here:
+        read_serials(record)  # Reject an unreadable record before building.
     definitions = (rf'\def\ReportSerialNumber{{{serial}}}'
                    rf'\def\ReportDate{{{meta["report-date"]}}}'
                    rf'\def\ReportWeekLabel{{{meta["week-label"]}}}')
@@ -652,7 +726,15 @@ def build_report(source, config, date=None, serial=None, here=False):
         local = source.parent / name
         if local.resolve() != dest.resolve() and local.exists():
             local.unlink()
-    return {'pdf': str(dest.resolve()), 'serial': serial, **meta, **inspect_pdf(dest)}
+    record_error = ''
+    if not here:
+        try:
+            record_serial(record, week, source.parent.name, serial)
+        except (OSError, ValueError) as error:
+            record_error = (f'PDF는 저장했지만 일련번호 #{serial}을(를) 기록하지 못했습니다. '
+                            f'기록 파일을 확인한 뒤 같은 번호를 입력해 다시 만드세요.\n{error}')
+    return {'pdf': str(dest.resolve()), 'serial': serial, 'serial_hint': hint, 'record_error': record_error,
+            **meta, **inspect_pdf(dest)}
 
 
 def form_source(values, allow_styles=False):

@@ -14,7 +14,14 @@ cp template.tex ~/report-source/W1/main.tex
 cd ~/report-source/W1
 ```
 
-Edit `main.tex`, then build it from its source directory:
+Edit `main.tex`, then build it from its source directory.
+The first report in an output directory also needs its [number](#report-numbers):
+
+```bash
+report-build --serial 1
+```
+
+Later builds need no option:
 
 ```bash
 report-build
@@ -48,8 +55,8 @@ report-build --here
 report-build --here draft.tex
 ```
 
-By default, the report date is the host's current local date and the serial number is selected automatically.
-Use `--date` and `--serial` to override either value for backdated or manually numbered reports:
+By default, the report date is the host's current local date and the serial number follows the [recorded report numbers](#report-numbers).
+Use `--date` and `--serial` to give either value for backdated or manually numbered reports:
 
 ```bash
 report-build --date 2026-08-31
@@ -82,17 +89,15 @@ The reporting week is calculated from that date and displayed as `yyyy-mm-Wn`.
 Weeks run from Monday through Sunday; a week spanning two months belongs to the month containing its Thursday.
 Both the resolved date and the week label are passed into LaTeX, so the container's time zone does not affect either value.
 
-The report serial number is independent of the reporting week and of the `--here` option.
-Before each build, `report-build` counts the PDFs directly inside the configured output directory and uses the next number.
-When that directory already contains a PDF for the current report, the existing target is excluded from the serial-number calculation without being deleted before the build.
-This preserves the configured PDF if compilation fails.
-The subtitle and footer display the resulting number, and the footer also shows the actual page count.
-`--serial` bypasses the automatic count for that build.
+The subtitle and footer display the [report number](#report-numbers), and the footer also shows the actual page count.
 
-The count accepts `.pdf` extensions case-insensitively and excludes symbolic links, hidden files (including AppleDouble `._*` files), `_.*` metadata files, `~$*` lock files, and temporary or backup files ending in `.tmp.pdf`, `.temp.pdf`, or `.bak.pdf` (case-insensitively).
-Files inside subdirectories are not counted.
+If the reporting week does not match the expected reporting context, contact the repository maintainer.
 
-If the reporting week or serial number does not match the expected reporting context, contact the repository maintainer.
+## Report Numbers
+
+The report number says which report of the author's this is.
+Builds record it per reporting week in the output directory, and ask for it once at the first report there and at the first of each year.
+[Report Numbers](report-workflow/report-numbers.md) describes how a build chooses the number, how to start a new year, and how to correct the record.
 
 ## LaTeX Helpers
 

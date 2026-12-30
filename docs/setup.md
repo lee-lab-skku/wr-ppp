@@ -148,6 +148,7 @@ The omitted value is read from `.local-config`:
 ```
 
 The new values replace the previous local configuration and are used by both `scripts/test.sh` and `report-build`.
+A new output directory starts without [report numbers](report-workflow/report-numbers.md), so the next build there asks for one.
 The `--skills` and `--replace-existing` options may be combined with any of these forms.
 The [automatic update option](#automatic-release-updates) may also be combined with them; omitting it preserves the saved channel.
 

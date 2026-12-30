@@ -244,7 +244,7 @@ class NativeTests(unittest.TestCase):
         local.write_bytes(b'old-local')
         with patch.object(core, 'compile_tex', side_effect=ValueError('build failed')):
             with self.assertRaises(ValueError):
-                core.build_report(tex, self.config)
+                core.build_report(tex, self.config, serial=1)
         self.assertEqual(destination.read_bytes(), b'old-final')
         self.assertEqual(local.read_bytes(), b'old-local')
 
@@ -261,17 +261,61 @@ class NativeTests(unittest.TestCase):
                 core.atomic_write(destination, b'new')
         self.assertEqual(destination.read_bytes(), b'old')
 
-    def test_serial_excludes_existing_target_even_here(self):
+    def test_serial_is_recorded_per_week_and_kept_on_rebuild(self):
         tex = self.storage / 'main.tex'
         tex.write_text('test')
-        output = Path(self.config['pdf_output'])
-        output.mkdir()
-        (output / 'previous.pdf').write_bytes(pdf())
-        (output / (self.storage.name + '.pdf')).write_bytes(pdf())
+        record = Path(self.config['pdf_output']) / core.SERIAL_RECORD
         with patch.object(core, 'compile_tex', self.compile):
-            result = core.build_report(tex, self.config, here=True)
-        self.assertEqual(result['serial'], 2)
+            with self.assertRaisesRegex(ValueError, '첫 보고서라면 1'):
+                core.build_report(tex, self.config, date='2026-12-24')
+            for date, serial, expected in (('2026-12-24', '14', '14'), ('2026-12-21', None, 14),
+                                           ('2026-12-31', None, 15), ('2026-12-24', None, 14)):
+                with self.subTest(date=date, serial=serial):
+                    result = core.build_report(tex, self.config, date=date, serial=serial)
+                    self.assertEqual((result['serial'], result['record_error']), (expected, ''))
+            with self.assertRaisesRegex(ValueError, '(?s)2027년에 맞는지.*이어 가면 16'):
+                core.build_report(tex, self.config, date='2027-01-04')
+            # The unrecorded week precedes others, so its place in the sequence is unknown.
+            with self.assertRaisesRegex(ValueError, '앞선 주'):
+                core.build_report(tex, self.config, date='2026-12-17')
+        name = self.storage.name
+        self.assertEqual(record.read_text(encoding='utf-8').splitlines()[1:],
+                         [f'2026-12-W4\t14\t{name}', f'2026-12-W5\t15\t{name}'])
+
+    def test_here_uses_the_record_without_changing_it(self):
+        tex = self.storage / 'main.tex'
+        tex.write_text('test')
+        record = Path(self.config['pdf_output']) / core.SERIAL_RECORD
+        record.parent.mkdir()
+        record.write_text(f'2026-12-W4\t14\t{self.storage.name}\n', encoding='utf-8')
+        before = record.read_bytes()
+        with patch.object(core, 'compile_tex', self.compile):
+            result = core.build_report(tex, self.config, date='2026-12-31', here=True)
+            self.assertEqual(result['serial'], 15)
+            self.assertIn('2026-12-W4의 #14', result['serial_hint'])
+            core.build_report(tex, self.config, date='2026-12-31', serial=3, here=True)
         self.assertEqual(Path(result['pdf']).parent, self.storage)
+        self.assertEqual(record.read_bytes(), before)
+
+    def test_record_failure_keeps_the_pdf_and_is_reported(self):
+        tex = self.storage / 'main.tex'
+        tex.write_text('test')
+        with patch.object(core, 'compile_tex', self.compile), \
+                patch.object(core, 'record_serial', side_effect=OSError('denied')):
+            result = core.build_report(tex, self.config, serial=5)
+        self.assertTrue(Path(result['pdf']).is_file())
+        self.assertIn('#5을(를) 기록하지 못했습니다', result['record_error'])
+
+    def test_unreadable_record_stops_before_compilation(self):
+        tex = self.storage / 'main.tex'
+        tex.write_text('test')
+        record = Path(self.config['pdf_output']) / core.SERIAL_RECORD
+        record.parent.mkdir()
+        record.write_text('2026-12-W4 14 WR14\n', encoding='utf-8')
+        with patch.object(core, 'compile_tex', side_effect=AssertionError('compiled')):
+            for serial in (None, 3):
+                with self.subTest(serial=serial), self.assertRaisesRegex(ValueError, '1번째 줄'):
+                    core.build_report(tex, self.config, serial=serial)
 
     def test_report_no_input_mutation(self):
         tex = self.storage / 'custom name.tex'
@@ -297,7 +341,7 @@ class NativeTests(unittest.TestCase):
             return pdf()
 
         with patch.object(core, 'compile_tex', compile_report):
-            core.build_report(tex, self.config)
+            core.build_report(tex, self.config, serial=1)
         self.assertEqual(observed['files'], ['figures/chart.png', 'wr-input.tex'])
 
     def test_report_stages_report_figure_and_pair_assets(self):
@@ -319,7 +363,7 @@ class NativeTests(unittest.TestCase):
             return pdf()
 
         with patch.object(core, 'compile_tex', compile_report):
-            core.build_report(tex, self.config)
+            core.build_report(tex, self.config, serial=1)
         self.assertEqual(observed['files'], [
             'figures/one.png', 'figures/three.pdf', 'figures/two.jpg', 'wr-input.tex'])
 
@@ -342,7 +386,7 @@ class NativeTests(unittest.TestCase):
             return pdf()
 
         with patch.object(core, 'compile_tex', compile_report):
-            core.build_report(tex, self.config)
+            core.build_report(tex, self.config, serial=1)
         self.assertEqual(observed['source'], source)
         self.assertEqual(observed['files'], ['figures/present.png', 'wr-input.tex'])
         self.assertEqual(tex.read_text(encoding='utf-8'), source)
@@ -443,16 +487,6 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(original.read_text(), 'concurrent user file')
         self.assertEqual(original.with_name('wr-wr.backup').read_text(), 'old')
 
-    def test_serial_filters_artifacts_and_counts_uppercase(self):
-        tex = self.storage / 'main.tex'
-        tex.write_text('test')
-        output = Path(self.config['pdf_output'])
-        output.mkdir()
-        for name in ('real.PDF', '.hidden.pdf', '_.metadata.pdf', '~$lock.pdf', 'a.TMP.PDF', 'a.temp.pdf', 'a.bak.pdf'):
-            (output / name).write_bytes(pdf())
-        with patch.object(core, 'compile_tex', self.compile):
-            self.assertEqual(core.build_report(tex, self.config)['serial'], 2)
-
     def test_invalid_pdf_preserves_report(self):
         tex = self.storage / 'main.tex'
         tex.write_text('test')
@@ -461,7 +495,7 @@ class NativeTests(unittest.TestCase):
         target.write_bytes(pdf())
         previous = target.read_bytes()
         with patch.object(core, 'compile_tex', return_value=b'not PDF'), self.assertRaises(Exception):
-            core.build_report(tex, self.config)
+            core.build_report(tex, self.config, serial=1)
         self.assertEqual(target.read_bytes(), previous)
 
     def test_skill_preflight_preserves_conflicting_files(self):

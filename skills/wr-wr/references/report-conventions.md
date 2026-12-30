@@ -56,7 +56,9 @@ The build resolves the date, reporting-week label, and serial number.
 
 - Use the current date only when the user intends the current reporting period.
 - Use `--date YYYY-MM-DD` for a backdated report or when the intended week differs from today.
-- Use `--serial` only when the user has a known numbering requirement; otherwise preserve automatic numbering.
+- Use `--serial` only when the build asks for a number or the user has a known numbering requirement; otherwise preserve automatic numbering.
+- **Requested number**: A build stops for a number at the first report in an output directory or a new year, as [Report Numbers](../../../docs/report-workflow/report-numbers.md) describes.
+  Ask the user which number applies, and whether the configured output directory is the right one, instead of choosing a value.
 - If a directory name, requested date, and surrounding reports disagree, surface the discrepancy before finalizing.
 
 ## Build and Output
