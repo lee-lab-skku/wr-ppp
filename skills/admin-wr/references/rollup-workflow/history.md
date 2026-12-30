@@ -37,7 +37,10 @@ For candidate comparison, prefer the most recent `complete` or `approved-with-is
 
 Prepare the cover's history from verified weekly records in this order:
 
-1. For the cover's cumulative table, collect every earlier week, not just the most recent bundle, using the same precedence and PDF-hash verification.
+1. For the cover's cumulative table, collect every earlier week of the target week's year, not just the most recent bundle.
+   Use the same precedence and PDF-hash verification.
+   The year is the one in the week label, so `2026-12-W5` belongs to 2026 although it ends in January 2027.
+   Leave out weeks of other years, which remain on their own year's covers.
 1. Use each week's own verified entry records as authoritative, rather than blindly copying a later bundle's cumulative snapshot.
 1. Use only the [target week's roster](../manager-manifest.md#resolve-the-target-roster) and match each stable ID to its current display name.
    Omit former members from later covers without changing their earlier PDFs or execution records.
@@ -50,7 +53,9 @@ Prepare the cover's history from verified weekly records in this order:
    Use `unknown` for absent IDs, unverifiable records, and intervening weeks that have no verified bundle and are not skipped.
    Never infer membership dates, inclusion, or a missing submission from absent evidence.
 1. Resolve intervening week labels with the metadata helper.
-1. Do not invent a tracking start before the earliest available bundle; if no history exists, show only this week and retain the first-run approval issue.
+1. Do not invent a tracking start before the earliest available bundle.
+   If the year has no earlier week, show only this week.
+   Retain the first-run approval issue only when no valid prior bundle exists in any year.
 
 ## Preserve Final Records
 
@@ -65,6 +70,9 @@ A caller may explicitly choose the PDF output as the history destination; otherw
 Existing local and legacy history needs no migration to remain readable.
 Administrators may move prior TSVs to the configured history directory without overwriting existing records for the same week.
 The PDF filename in a final manifest remains relative to the configured administrator output, including after a configuration change; a missing PDF or hash mismatch still requires reassessment.
+
+When each year has its own output directory, last year's PDFs are therefore not found after the switch.
+The first bundle in the new directory then has no valid prior bundle and needs the first-run approval, while later bundles rely on that one.
 
 ## Recover Interrupted Publication
 

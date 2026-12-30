@@ -53,7 +53,7 @@ Every member requires these fields:
 | Field | Value or constraint |
 | --- | --- |
 | `id` | Unique ASCII value matching `[A-Za-z0-9][A-Za-z0-9._-]*` |
-| `display_name` | Nonempty value |
+| `display_name` | Nonempty value; the longest one sets the [cover's header height](rollup-workflow/formats.md#cumulative-cover-table) |
 | `order` | Unique positive integer |
 | `required` | Boolean |
 | `search_roots` | One or more paths relative to `storage_root` |
@@ -91,7 +91,7 @@ In the example, the week of August 24 to 30 was not run.
 Put `skipped_weeks` above the first `[[members]]` table, because TOML assigns a later key to the preceding member.
 
 A skipped week is not a missing submission or a gap in evidence.
-Later covers show it as one `SKIPPED` row, and it requires no review.
+Later covers of the same year show it as one `SKIPPED` row, and it requires no review.
 A skipped target week cannot be built; remove its value first if that week must be bundled after all.
 
 ## Resolve the Target Roster
