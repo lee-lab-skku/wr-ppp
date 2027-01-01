@@ -37,7 +37,7 @@ Fields after each record name have the following order:
 Every `exception` or `missing` entry must have at least one issue naming that member; global issues such as `first-run` may be added separately.
 
 History records are an optional additive extension of `admin-wr-plan/v1`.
-Use [verified cumulative history](history.md#prepare-cumulative-history) for every prior week since tracking began, with one cell per target-week member.
+Use [verified cumulative history](history.md#prepare-cumulative-history) for every prior week of the target week's year since tracking began, with one cell per target-week member.
 Historical states include the four entry states, `unknown`, and two states for weeks without a submission duty that require no review by themselves:
 
 - **`inactive`**: Use only for history before a documented start week.
@@ -80,7 +80,7 @@ Before relying on an entry, follow [history verification](history.md#verify-the-
 ## Cumulative Cover Table
 
 The first page replaces the current-only status list with the cumulative table, omitting report page counts and page ranges.
-Its cumulative table uses weeks as rows in descending order (this week first), and members as columns in manifest order.
+Its cumulative table covers the target week's year, with weeks as rows in descending order (this week first) and members as columns in manifest order.
 Highlight the target bundle week's entire row with a pale blue background, including when rebuilding an earlier week.
 A skipped week shows one `SKIPPED` cell spanning all member columns.
 
@@ -89,5 +89,14 @@ Draft current-week cells describe proposed inclusion, while historical cells des
 Show only target-week members in one table with a single row per week.
 Use compact column spacing and angled member names so larger rosters remain readable without repeating the history.
 
-Never discard older weeks to fit the cover; the one-page overflow check fails safely if the full table does not fit, requiring a layout adjustment before rebuilding.
+These points decide whether the year fits on the one-page cover:
+
+- **Weeks**: The cover has room for the 53 weeks that a year can hold, in drafts and final bundles alike.
+- **Names**: The longest member name sets the height of the angled header, whatever the number of members.
+  A year fits with names of about 12 Latin letters, while one name of 18 letters leaves room for about 51 weeks.
+- **Overflow**: If the table does not fit, the build fails without replacing the output.
+  Check first that the plan's history holds only weeks of the target week's year, because the builder lists every week it receives.
+  Then shorten the longest `display_name`, for example to initials, or adjust the layout before rebuilding.
+  Never discard weeks of the year to fit the cover.
+
 Page counts and ranges remain in the execution manifest for source validation and traceability.

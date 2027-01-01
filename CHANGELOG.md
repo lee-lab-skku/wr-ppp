@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- [skill] start the cumulative record on administrator covers anew each reporting year; weeks of earlier years remain on their own covers.
+- [skill] fit all 53 weeks that a year can hold on the administrator cover, with tighter rows and a smaller bottom margin on that page.
+  An unusually long member name can still overflow it, as the cover table reference in `admin-wr` describes.
+- [skill] place the `DRAFT` label beside the week so that a draft cover has the same layout as the final one.
+
 ## [2.0.0] &mdash; 2026-12-29
 
 ### Added

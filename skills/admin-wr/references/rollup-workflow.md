@@ -40,7 +40,7 @@ Discover candidates only after preflight, using the manifest's authorized roots 
 
 1. Resolve configuration and prior bundles through [Administrator Bundle History](rollup-workflow/history.md).
    It covers per-file fallback, PDF/hash verification, cumulative inclusion evidence, final storage, and publication recovery.
-   Use the most recent verified successful bundle preceding the target date for candidate comparison, and all earlier verified weeks for the cover.
+   Use the most recent verified successful bundle preceding the target date for candidate comparison, and the target year's earlier verified weeks for the cover.
    Unverifiable history is `unknown`, not evidence of a missing submission; retain the first-run issue when no valid prior bundle exists.
 1. Enumerate candidates directly with filesystem tools for eligible members in manifest order.
    Resolve each eligible member's `search_roots` relative to `storage_root` and verify containment without traversing directory symlinks.

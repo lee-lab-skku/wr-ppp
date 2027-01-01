@@ -27,6 +27,10 @@
 \input{bundle-data.tex}
 
 \newsavebox{\BundleCoverBox}
+% The cover lists one reporting year, which has at most 53 weeks because a week
+% belongs to the year of its Thursday. The row stretch below and this part of
+% the bottom margin, borrowed by the cover alone, leave room for all 53 rows.
+\newcommand{\BundleCoverExtraHeight}{7mm}
 
 \begin{document}
 
@@ -34,11 +38,10 @@
     \begin{minipage}{\textwidth}
         \begin{center}
             {\LARGE\bfseries Weekly Reports}\\[1mm]
-            {\large\color{mainblue}\BundleWeek}
-
+            {\large\color{mainblue}\BundleWeek}%
+            % The label takes no space, so a draft and its final cover share one layout.
             \ifBundleDraft
-                \vspace{2mm}
-                {\bfseries\color{draftred}DRAFT --- approval required}
+                \rlap{\smash{\quad\bfseries\color{draftred}DRAFT --- approval required}}%
             \fi
         \end{center}
 
@@ -59,20 +62,25 @@
 
         \vspace{5mm}
 
-        \renewcommand{\arraystretch}{1.22}
+        \renewcommand{\arraystretch}{1}
         {\bfseries Cumulative inclusion record}\par
         \footnotesize
         O included \quad O* exception \quad X missing \quad -- optional omission \quad N/A outside roster \quad ? unknown\par
         This week reflects the proposed selections when marked DRAFT.\par
+        % Keep every cell on one line. The line-breaking locale that kotex sets
+        % allows a break after the slash of N/A, which doubles a row's height
+        % once about 20 members make the columns narrower than that mark.
+        \XeTeXlinebreaklocale ""
         \input{bundle-history.tex}
     \end{minipage}%
 }
 
-\ifdim\dimexpr\ht\BundleCoverBox+\dp\BundleCoverBox\relax>\textheight
+\ifdim\dimexpr\ht\BundleCoverBox+\dp\BundleCoverBox\relax>\dimexpr\textheight+\BundleCoverExtraHeight\relax
     \PackageError{admin-wr}{Bundle cover exceeds one page}
-        {The complete roster and history must fit; adjust the cover layout without dropping records.}
+        {The complete roster and the target year's weeks must fit. Check that the plan lists only weeks of that year. Otherwise the longest display name sets the header height; shorten it or adjust the cover layout without dropping that year's records.}
 \fi
 
+\enlargethispage{\BundleCoverExtraHeight}
 \noindent\usebox{\BundleCoverBox}
 \clearpage
 

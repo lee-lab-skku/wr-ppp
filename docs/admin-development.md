@@ -45,8 +45,10 @@ Apply these constraints when preparing a plan.
 - **Preflight** must distinguish host, Docker access, image dependency, and runtime failures while preserving the underlying error.
   Keep PDF inspection dependencies in the configured container rather than requiring host Poppler tools.
 
-Preserve all selected source pages and their aspect ratios, manifest ordering, and a single-page A4 index with cumulative inclusion history.
-Reject cover overflow instead of dropping history, and keep missing, exceptional, optional, and unknown states distinguishable.
+Preserve all selected source pages and their aspect ratios, manifest ordering, and a single-page A4 index with the inclusion history of the target week's year.
+Keep room on that page for 53 weeks in both drafts and final bundles.
+A week belongs to the year of its Thursday, and a year has 52 or 53 Thursdays.
+Reject cover overflow instead of dropping weeks of that year, and keep missing, exceptional, optional, and unknown states distinguishable.
 The [bundle format reference](../skills/admin-wr/references/rollup-workflow/formats.md) defines plan fields, execution records, and cover presentation.
 
 ## Execution Records
