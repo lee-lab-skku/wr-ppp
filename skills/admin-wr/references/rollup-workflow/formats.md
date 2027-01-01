@@ -95,7 +95,8 @@ These points decide whether the year fits on the one-page cover:
 - **Names**: The longest member name sets the height of the angled header, whatever the number of members.
   A year fits with names of about 12 Latin letters, while one name of 18 letters leaves room for about 51 weeks.
 - **Overflow**: If the table does not fit, the build fails without replacing the output.
-  Shorten the longest `display_name`, for example to initials, or adjust the layout before rebuilding.
+  Check first that the plan's history holds only weeks of the target week's year, because the builder lists every week it receives.
+  Then shorten the longest `display_name`, for example to initials, or adjust the layout before rebuilding.
   Never discard weeks of the year to fit the cover.
 
 Page counts and ranges remain in the execution manifest for source validation and traceability.

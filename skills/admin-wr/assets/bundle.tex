@@ -73,7 +73,7 @@
 
 \ifdim\dimexpr\ht\BundleCoverBox+\dp\BundleCoverBox\relax>\dimexpr\textheight+\BundleCoverExtraHeight\relax
     \PackageError{admin-wr}{Bundle cover exceeds one page}
-        {The complete roster and history must fit. The longest display name sets the header height; shorten it or adjust the cover layout without dropping records.}
+        {The complete roster and the target year's weeks must fit. Check that the plan lists only weeks of that year. Otherwise the longest display name sets the header height; shorten it or adjust the cover layout without dropping that year's records.}
 \fi
 
 \enlargethispage{\BundleCoverExtraHeight}
