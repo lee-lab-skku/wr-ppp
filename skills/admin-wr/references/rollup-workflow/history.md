@@ -45,7 +45,7 @@ Prepare the cover's history from verified weekly records in this order:
 1. Use only the [target week's roster](../manager-manifest.md#resolve-the-target-roster) and match each stable ID to its current display name.
    Omit former members from later covers without changing their earlier PDFs or execution records.
 1. Record configured weeks without a submission duty, using the configured date or week label as evidence:
-   - **Skipped weeks**: Record `skipped` for every member in each [skipped week](../manager-manifest.md#skipping-weeks).
+   - **Skipped weeks**: Record `skipped` for every member in each [skipped week](../manager-manifest.md#skipping-weeks) of that year.
      If a verified bundle exists for that week, flag the conflict for review and resolve it before classifying the week.
    - **Weeks before membership**: Record `inactive` for other weeks before a member's first reporting week.
      If a verified entry contradicts the dates, flag the conflict for review and resolve it before classifying that cell.
@@ -54,7 +54,9 @@ Prepare the cover's history from verified weekly records in this order:
    Never infer membership dates, inclusion, or a missing submission from absent evidence.
 1. Resolve intervening week labels with the metadata helper.
 1. Do not invent a tracking start before the earliest available bundle.
-   If the year has no earlier week, show only this week.
+   When a valid prior bundle exists in an earlier year, start the record at the target year's first week.
+   A week from there to the target week with no verified bundle and no configured skip is then `unknown`, not left out.
+   If no earlier week remains, show only this week.
    Retain the first-run approval issue only when no valid prior bundle exists in any year.
 
 ## Preserve Final Records
