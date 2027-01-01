@@ -72,6 +72,8 @@ Administrators may move prior TSVs to the configured history directory without o
 The PDF filename in a final manifest remains relative to the configured administrator output, including after a configuration change; a missing PDF or hash mismatch still requires reassessment.
 
 When each year has its own output directory, last year's PDFs are therefore not found after the switch.
+Switch only after publishing the last week whose label has the old year, which can end in January.
+Its cover can then still verify that year's weeks.
 The first bundle in the new directory then has no valid prior bundle and needs the first-run approval, while later bundles rely on that one.
 
 ## Recover Interrupted Publication
