@@ -67,6 +67,10 @@
         \footnotesize
         O included \quad O* exception \quad X missing \quad -- optional omission \quad N/A outside roster \quad ? unknown\par
         This week reflects the proposed selections when marked DRAFT.\par
+        % Keep every cell on one line. The line-breaking locale that kotex sets
+        % allows a break after the slash of N/A, which doubles a row's height
+        % once about 20 members make the columns narrower than that mark.
+        \XeTeXlinebreaklocale ""
         \input{bundle-history.tex}
     \end{minipage}%
 }
